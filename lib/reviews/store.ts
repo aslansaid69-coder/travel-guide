@@ -3,8 +3,6 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { database } from "@/lib/db";
 import { HttpError } from "@/lib/hub/security";
-import { googleDetails } from "@/lib/places/providers/google";
-import type { GoogleReview } from "@/lib/places/google-types";
 
 export const reviewInput = z.object({
   placeId: z.string().trim().min(1).max(120),
@@ -96,31 +94,4 @@ export async function moderateReview(raw: unknown, actorId: string) {
     await database()`UPDATE place_reviews SET status=${m.status},moderation_note=${m.note},moderated_by=${actorId},moderated_at=now(),updated_at=now() WHERE id=${m.id} RETURNING place_id`;
   if (!rows.length) throw new HttpError(404, "Review not found.");
   return { ...m, placeId: String(rows[0].place_id) };
-}
-
-/**
- * Google reviews are displayed live with author attribution and never stored or edited
- * (Google Maps Platform terms). Returns null when Google is not configured or unavailable.
- */
-export async function googleReviews(placeId: string, language: "en" | "ru" | "kk" = "en") {
-  if (!placeId || !process.env.GOOGLE_PLACES_API_KEY) return null;
-  try {
-    const p = await googleDetails(placeId, "id,rating,userRatingCount,reviews,googleMapsUri", language);
-    return {
-      rating: p.rating ?? null,
-      count: p.userRatingCount ?? 0,
-      mapsUrl: p.googleMapsUri || "",
-      reviews: (p.reviews || []).slice(0, 5).map((r: GoogleReview) => ({
-        author: r.authorAttribution?.displayName || "Google user",
-        authorUrl: r.authorAttribution?.uri || "",
-        authorPhoto: r.authorAttribution?.photoUri || "",
-        rating: r.rating ?? null,
-        text: r.text?.text || r.originalText?.text || "",
-        when: r.relativePublishTimeDescription || "",
-        url: r.googleMapsUri || "",
-      })),
-    };
-  } catch {
-    return null;
-  }
 }

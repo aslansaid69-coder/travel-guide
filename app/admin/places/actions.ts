@@ -18,16 +18,16 @@ import {
   updatePlace,
 } from "@/lib/places/store";
 import { draftDescription, type GeneratedDescription } from "@/lib/ai/describe";
-import { googleDetails } from "@/lib/places/providers/google";
 import type { PlaceSearchResult } from "@/lib/places/types";
 import { parsePhotos } from "@/lib/places/photos";
+import { uploadImage } from "@/lib/uploads";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (error: unknown): { ok: false; error: string } => ({ ok: false, error: failure(error) });
 
 const searchInput = z.object({
   query: z.string().trim().min(2, "Type at least 2 characters").max(120),
-  provider: z.enum(["google", "opentripmap", "wikipedia"]),
+  provider: z.enum(["osm", "opentripmap", "wikipedia"]),
 });
 
 export async function searchPlaces(input: z.input<typeof searchInput>): Promise<ActionResult<PlaceSearchResult[]>> {
@@ -43,7 +43,7 @@ export async function searchPlaces(input: z.input<typeof searchInput>): Promise<
 }
 
 const importInput = z.object({
-  provider: z.enum(["google", "opentripmap", "wikipedia"]),
+  provider: z.enum(["osm", "opentripmap", "wikipedia"]),
   externalId: z.string().trim().min(1).max(300),
 });
 
@@ -175,7 +175,7 @@ export async function savePlace(formData: FormData) {
       bookable: f.bookable === "on",
       status: f.status,
       photos,
-      image: photos[0]?.url || (current.googlePlaceId ? "" : current.image),
+      image: photos[0]?.url || "",
       alt: photos[0]?.alt || current.alt,
       imageCredit: photos[0]?.author
         ? { author: photos[0].author, sourceUrl: photos[0].sourceUrl, licence: photos[0].licence, licenceUrl: photos[0].licenceUrl }
@@ -218,21 +218,29 @@ export async function removePlace(formData: FormData) {
   redirect("/admin/places?notice=Place%20deleted.");
 }
 
-/** Re-reads coordinates from Google (allowed cache window: 30 days). */
-export async function refreshGoogle(formData: FormData) {
-  const id = z.string().max(120).parse(formData.get("id"));
-  const path = `/admin/places/${encodeURIComponent(id)}`;
+const photoMeta = z.object({
+  id: z.string().trim().min(1).max(120),
+  alt: z.string().trim().max(300).default(""),
+  author: z.string().trim().max(300).default(""),
+});
+
+/** Uploads one photo (Vercel Blob) and appends it to the place gallery. */
+export async function uploadPlacePhoto(formData: FormData): Promise<ActionResult<{ url: string }>> {
   try {
     const actor = await authorize("places.write");
-    const item = await getPlace(id);
-    if (!item?.googlePlaceId) throw new HttpError(400, "This place is not linked to Google.");
-    const g = await googleDetails(item.googlePlaceId, "id,location");
-    if (!g.location) throw new HttpError(422, "Google returned no coordinates.");
-    await updatePlace({ ...item, lat: g.location.latitude, lng: g.location.longitude, googleFetchedAt: new Date().toISOString() });
-    await recordAudit(actor, "place.google.refresh", id);
+    const meta = photoMeta.parse({ id: formData.get("id"), alt: formData.get("alt") ?? "", author: formData.get("author") ?? "" });
+    const item = await getPlace(meta.id);
+    if (!item) throw new HttpError(404, "Place not found.");
+    if (item.photos.length >= 24) throw new HttpError(400, "A place can have up to 24 photos.");
+    const url = await uploadImage(formData.get("file"), "places");
+    const photo = { url, alt: meta.alt || item.name, author: meta.author || "Almaty, with love", sourceUrl: "", licence: "All rights reserved", licenceUrl: "", provider: "upload" as const };
+    const photos = [...item.photos, photo];
+    await updatePlace(itemSchema.parse({ ...item, photos, image: photos[0].url, alt: photos[0].alt }));
+    await recordAudit(actor, "place.photo.upload", item.id, { url });
+    revalidatePath(`/admin/places/${encodeURIComponent(item.id)}`);
+    revalidatePath(`/places/${item.slug || item.id}`);
+    return { ok: true, data: { url } };
   } catch (error) {
-    if (isRedirect(error)) throw error;
-    back(path, failure(error), "bad");
+    return fail(error);
   }
-  back(path, "Coordinates refreshed from Google.");
 }

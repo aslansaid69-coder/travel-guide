@@ -3,20 +3,18 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/roles";
 import { getPlace, PLACE_STATUS } from "@/lib/places/store";
-import { googleDetails, googlePhotoUrl } from "@/lib/places/providers/google";
 import { photosToText } from "@/lib/places/photos";
-import { claudeConfigured } from "@/lib/ai/claude";
+import { aiConfigured } from "@/lib/ai/groq";
 import { Badge, Notice, PageHeader } from "@/components/admin/ui";
 import { ConfirmButton } from "@/components/admin/confirm";
 import { PlaceEditor } from "@/components/admin/place-editor";
-import { refreshGoogle, removePlace } from "../actions";
+import { PhotoUpload } from "@/components/admin/photo-upload";
+import { uploadsConfigured } from "@/lib/uploads";
+import { removePlace } from "../actions";
 import type { SearchParams } from "@/lib/admin/list";
 
 export const metadata = { title: "Edit place" };
-/** Google allows caching coordinates for up to 30 days. */
-function googleCacheExpired(fetchedAt: string) {
-  return !fetchedAt || Date.now() - new Date(fetchedAt).valueOf() > 30 * 86400000;
-}
+
 
 export default async function EditPlace({
   params,
@@ -30,8 +28,6 @@ export default async function EditPlace({
   const raw = await searchParams;
   const item = await getPlace(decodeURIComponent(id));
   if (!item) notFound();
-  const live = item.googlePlaceId ? await googleDetails(item.googlePlaceId).catch(() => null) : null;
-  const staleCoords = !!item.googlePlaceId && googleCacheExpired(item.googleFetchedAt);
   return (
     <>
       <PageHeader title={item.name} intro={`/${item.slug || item.id} · ${item.category}`}>
@@ -47,65 +43,28 @@ export default async function EditPlace({
       </PageHeader>
       <Notice message={raw.notice} tone="ok" />
       <Notice message={raw.error} tone="bad" />
-      {staleCoords && (
-        <p className="admin-notice" data-tone="bad">
-          Google coordinates are older than 30 days. Refresh them to stay within Google’s caching terms.
-        </p>
-      )}
       <div className="admin-two">
         <PlaceEditor
           item={item}
           photosText={photosToText(item.photos)}
           canWrite={can(user.role, "places.write")}
-          aiConfigured={claudeConfigured()}
+          aiConfigured={aiConfigured()}
         />
         <div>
-          {item.googlePlaceId && (
+          {can(user.role, "places.write") && (
             <section className="admin-card">
-              <h2>Live from Google</h2>
-              {live ? (
-                <>
-                  <p>{live.formattedAddress}</p>
-                  {live.rating !== undefined && (
-                    <p>
-                      ★ {live.rating.toFixed(1)} ({live.userRatingCount || 0} reviews)
-                    </p>
-                  )}
-                  {live.regularOpeningHours?.weekdayDescriptions && (
-                    <ul>
-                      {live.regularOpeningHours.weekdayDescriptions.map((d) => (
-                        <li key={d}>{d}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {live.photos?.length ? (
-                    <div className="admin-photos">
-                      {live.photos.slice(0, 6).map((p) => (
-                        <figure key={p.name}>
-                          <img src={googlePhotoUrl(p.name, 320)} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                          <figcaption>{p.authorAttributions?.[0]?.displayName || "Google"}</figcaption>
-                        </figure>
-                      ))}
-                    </div>
-                  ) : null}
-                  <p className="admin-muted">
-                    Shown live on the public page with “Google Maps” attribution. Not stored.{" "}
-                    {live.googleMapsUri && (
-                      <a href={live.googleMapsUri} target="_blank" rel="noreferrer">
-                        Open in Google Maps ↗
-                      </a>
-                    )}
-                  </p>
-                </>
-              ) : (
-                <p className="admin-muted">Google details are unavailable right now.</p>
+              <h2>Upload photos</h2>
+              {item.photos.length > 0 && (
+                <div className="admin-photos" style={{ marginBottom: 12 }}>
+                  {item.photos.map((p) => (
+                    <figure key={p.url}>
+                      <img src={p.url} alt={p.alt} loading="lazy" />
+                      <figcaption>{p.author || p.provider}</figcaption>
+                    </figure>
+                  ))}
+                </div>
               )}
-              {can(user.role, "places.write") && (
-                <form action={refreshGoogle}>
-                  <input type="hidden" name="id" value={item.id} />
-                  <button className="admin-button">Refresh coordinates</button>
-                </form>
-              )}
+              <PhotoUpload placeId={item.id} enabled={uploadsConfigured()} />
             </section>
           )}
           <section className="admin-card">

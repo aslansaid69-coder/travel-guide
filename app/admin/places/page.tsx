@@ -62,7 +62,7 @@ export default async function PlacesPage({ searchParams }: { searchParams: Promi
                   </Link>
                   <small>
                     /{item.slug || item.id} · {[item.city, item.region].filter(Boolean).join(", ")}
-                    {item.googlePlaceId ? " · Google" : ""}
+                    {item.osmId ? " · OSM" : ""}
                   </small>
                 </td>
                 <td>{item.category}</td>

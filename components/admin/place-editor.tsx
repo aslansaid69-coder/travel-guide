@@ -88,7 +88,7 @@ export function PlaceEditor({
           </label>
         </div>
         <label>
-          Address <small>{item.googlePlaceId ? "Optional own wording; Google’s address is shown live." : ""}</small>
+          Address
           <input name="address" defaultValue={item.address} maxLength={500} />
         </label>
         <div className="admin-row">
@@ -104,7 +104,7 @@ export function PlaceEditor({
 
         <h2>Description</h2>
         <label>
-          Notes for the AI <small>Facts only: what it is, why visit, tips. Never Google text.</small>
+          Notes for the AI <small>Facts only: what it is, why visit, tips.</small>
           <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1500} />
         </label>
         <div className="admin-actions">
@@ -112,7 +112,7 @@ export function PlaceEditor({
             type="button"
             className="admin-button"
             disabled={!aiConfigured || generating}
-            title={aiConfigured ? "" : "Set ANTHROPIC_API_KEY to enable"}
+            title={aiConfigured ? "" : "Set GROQ_API_KEY to enable"}
             onClick={() => {
               setAiError("");
               start(async () => {
@@ -130,7 +130,7 @@ export function PlaceEditor({
           >
             {generating ? "Writing…" : "✨ Generate description (EN/RU/KZ)"}
           </button>
-          {!aiConfigured && <span className="admin-muted">AI is off: ANTHROPIC_API_KEY is not set.</span>}
+          {!aiConfigured && <span className="admin-muted">AI is off: add the free GROQ_API_KEY in Vercel.</span>}
         </div>
         {aiError && (
           <p className="admin-notice" data-tone="bad" role="alert">
@@ -152,7 +152,7 @@ export function PlaceEditor({
 
         <h2>Visiting</h2>
         <label>
-          Opening hours <small>{item.googlePlaceId ? "Optional; Google hours are shown live." : "e.g. Daily 10:00–22:00"}</small>
+          Opening hours <small>e.g. Daily 10:00–22:00 (OSM format like Mo-Su 10:00-22:00 is fine)</small>
           <input name="hours" defaultValue={item.hours} maxLength={400} />
         </label>
         <div className="admin-row">

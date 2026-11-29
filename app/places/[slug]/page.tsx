@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publishedPlace } from "@/lib/places/store";
-import { googleDetails, googlePhotoUrl } from "@/lib/places/providers/google";
-import { approvedReviews, eligibleTrip, googleReviews } from "@/lib/reviews/store";
+import { approvedReviews, eligibleTrip } from "@/lib/reviews/store";
 import { currentUser } from "@/lib/auth/session";
 import { money } from "@/lib/hub/core";
 import { HubFooter, HubHeader } from "@/components/hub/shared";
@@ -33,27 +32,15 @@ const stars = (n: number) => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math
 export default async function PlacePage({ params }: Props) {
   const item = await publishedPlace((await params).slug);
   if (!item) notFound();
-  const [live, ours, google, user] = await Promise.all([
-    item.googlePlaceId ? googleDetails(item.googlePlaceId).catch(() => null) : Promise.resolve(null),
-    approvedReviews(item.id),
-    googleReviews(item.googlePlaceId),
-    currentUser(),
-  ]);
+  const [ours, user] = await Promise.all([approvedReviews(item.id), currentUser()]);
   const canReview = user ? !!(await eligibleTrip(user.id, item.id).catch(() => null)) : false;
   const gallery = item.photos.length
-    ? item.photos.map((p) => ({ src: p.url, alt: p.alt || item.name, credit: p.author, href: p.sourceUrl, licence: p.licence, google: false }))
+    ? item.photos.map((p) => ({ src: p.url, alt: p.alt || item.name, credit: p.author, href: p.sourceUrl, licence: p.licence }))
     : item.image
-      ? [{ src: item.image, alt: item.alt || item.name, credit: item.imageCredit?.author || "", href: item.imageCredit?.sourceUrl || "", licence: item.imageCredit?.licence || "", google: false }]
-      : (live?.photos || []).slice(0, 5).map((p) => ({
-          src: googlePhotoUrl(p.name, 1200),
-          alt: item.name,
-          credit: p.authorAttributions?.[0]?.displayName || "Google",
-          href: p.authorAttributions?.[0]?.uri || "",
-          licence: "Google Maps",
-          google: true,
-        }));
-  const address = item.address || live?.formattedAddress || "";
-  const hours = item.hours ? [item.hours] : live?.regularOpeningHours?.weekdayDescriptions || [];
+      ? [{ src: item.image, alt: item.alt || item.name, credit: item.imageCredit?.author || "", href: item.imageCredit?.sourceUrl || "", licence: item.imageCredit?.licence || "" }]
+      : [];
+  const address = item.address;
+  const hours = item.hours ? [item.hours] : [];
   const price = item.price;
   const jsonLd = {
     "@context": "https://schema.org",
@@ -62,7 +49,7 @@ export default async function PlacePage({ params }: Props) {
     description: item.description,
     url: `${siteUrl}/places/${item.slug || item.id}`,
     geo: { "@type": "GeoCoordinates", latitude: item.lat, longitude: item.lng },
-    ...(gallery[0] && !gallery[0].google ? { image: gallery[0].src } : {}),
+    ...(gallery[0] ? { image: gallery[0].src } : {}),
     ...(ours.count ? { aggregateRating: { "@type": "AggregateRating", ratingValue: ours.average?.toFixed(1), reviewCount: ours.count } } : {}),
   };
   return (
@@ -84,7 +71,7 @@ export default async function PlacePage({ params }: Props) {
                 <img src={g.src} alt={g.alt} loading={i ? "lazy" : "eager"} referrerPolicy="no-referrer" />
                 {(g.credit || g.licence) && (
                   <figcaption>
-                    {g.google ? "Photo: " : "© "}
+                    {"© "}
                     {g.href ? (
                       <a href={g.href} target="_blank" rel="noreferrer">
                         {g.credit || "author"}
@@ -158,38 +145,6 @@ export default async function PlacePage({ params }: Props) {
                   </T>
                 </p>
               )}
-              {google && google.reviews.length > 0 && (
-                <>
-                  <h3>
-                    Google · {google.rating?.toFixed(1)} ({google.count})
-                  </h3>
-                  {google.reviews.map((g, i) => (
-                    <article className="review" key={i}>
-                      <header>
-                        {g.authorPhoto && <img src={g.authorPhoto} alt="" width={28} height={28} style={{ borderRadius: "50%" }} referrerPolicy="no-referrer" />}
-                        {g.authorUrl ? (
-                          <a href={g.authorUrl} target="_blank" rel="noreferrer">
-                            <strong>{g.author}</strong>
-                          </a>
-                        ) : (
-                          <strong>{g.author}</strong>
-                        )}
-                        {g.rating !== null && <span className="stars">{stars(g.rating)}</span>}
-                        <small>{g.when}</small>
-                      </header>
-                      <p>{g.text}</p>
-                    </article>
-                  ))}
-                  <p className="review-google">
-                    Reviews from Google Maps, shown as published by Google.{" "}
-                    {google.mapsUrl && (
-                      <a href={google.mapsUrl} target="_blank" rel="noreferrer">
-                        See all on Google Maps ↗
-                      </a>
-                    )}
-                  </p>
-                </>
-              )}
             </section>
           </div>
           <aside>
@@ -233,7 +188,6 @@ export default async function PlacePage({ params }: Props) {
                       {hours.map((h) => (
                         <span key={h} style={{ display: "block" }}>{h}</span>
                       ))}
-                      {!item.hours && live && <small>Google Maps</small>}
                     </dd>
                   </div>
                 )}
@@ -242,7 +196,6 @@ export default async function PlacePage({ params }: Props) {
                     <dt><T ru="Адрес" kk="Мекенжай">Address</T></dt>
                     <dd>
                       {address}
-                      {!item.address && live && <small style={{ display: "block" }}>Google Maps</small>}
                     </dd>
                   </div>
                 )}
@@ -273,7 +226,7 @@ export default async function PlacePage({ params }: Props) {
             <section className="tour-card">
               <RouteMap points={[{ id: item.id, name: item.name, lat: item.lat, lng: item.lng }]} loop={false} height={280} label={`Map: ${item.name}`} />
               <p className="hub-caption">
-                <a href={live?.googleMapsUri || `https://www.openstreetmap.org/?mlat=${item.lat}&mlon=${item.lng}#map=14/${item.lat}/${item.lng}`} target="_blank" rel="noreferrer">
+                <a href={`https://www.openstreetmap.org/?mlat=${item.lat}&mlon=${item.lng}#map=14/${item.lat}/${item.lng}`} target="_blank" rel="noreferrer">
                   Open in maps ↗
                 </a>
               </p>
