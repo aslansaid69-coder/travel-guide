@@ -177,7 +177,11 @@ export function TourBuilder({
           {selected.length > 0 && (
             <section className="tour-card">
               <h2>{t(lang, "Your route", "Ваш маршрут", "Сіздің бағытыңыз")}</h2>
-              <RouteMap points={selected.map((p) => ({ id: p.id, name: name(p), lat: p.lat, lng: p.lng }))} start={start} />
+              <RouteMap
+                points={selected.map((p) => ({ id: p.id, name: name(p), lat: p.lat, lng: p.lng }))}
+                start={start}
+                geometry={q && q.places.map((p) => p.id).join() === draft.ids.join() ? q.route.geometry : undefined}
+              />
               <ol>
                 {selected.map((p, i) => (
                   <li key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "4px 0" }}>
@@ -195,6 +199,7 @@ export function TourBuilder({
                   {t(lang, "Total distance", "Общее расстояние", "Жалпы қашықтық")}: ≈ {Math.round(q.estimate.distanceKm)} km ·{" "}
                   {t(lang, "driving", "в пути", "жолда")} ≈ {Math.floor(q.estimate.driveMinutes / 60)} h {q.estimate.driveMinutes % 60} min ·{" "}
                   {q.estimate.days} {t(lang, q.estimate.days > 1 ? "days" : "day", "дн.", "күн")}
+                  <small style={{ display: "block" }}>{q.route.note}</small>
                 </p>
               )}
             </section>

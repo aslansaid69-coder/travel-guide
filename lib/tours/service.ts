@@ -9,6 +9,7 @@ import { estimateTour, EstimateError, type Estimate, type EstimateGuide, type Es
 import { defaultPricing, pricingSchema, type PricingSettings } from "@/lib/pricing/settings";
 import { guideDayRate, matchGuides, type Match, type MatchCandidate } from "@/lib/guides/match";
 import { ACTIVE_STATUSES } from "./status";
+import { OSRM_ATTRIBUTION, roadRoute } from "@/lib/routing/osrm";
 
 export const tourRequestSchema = z.object({
   placeIds: z.array(z.string().trim().min(1).max(120)).min(1).max(12),
@@ -108,6 +109,8 @@ export type TourQuote = {
   guide: { id: string; name: string } | null;
   startDate?: string;
   endDate?: string;
+  /** Road route (OSRM) or straight-line fallback, for the map and the distance note. */
+  route: { source: "osrm" | "straight-line"; note: string; geometry: [number, number][] };
 };
 
 /** The single entry point for prices shown anywhere (builder, assistant, checkout). */
@@ -131,10 +134,12 @@ export async function quoteTour(input: TourRequest): Promise<TourQuote & { match
       averageDayMinor: rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : 0,
     };
   }
+  const start = { lat: settings.startLat, lng: settings.startLng };
+  const road = await roadRoute([start, ...items, start]);
   let estimate: Estimate;
   try {
     estimate = estimateTour(
-      { places: items.map(toEstimatePlace), adults: input.adults, children: input.children, guide },
+      { places: items.map(toEstimatePlace), adults: input.adults, children: input.children, guide, legs: road?.legs },
       settings,
     );
   } catch (error) {
@@ -146,6 +151,13 @@ export async function quoteTour(input: TourRequest): Promise<TourQuote & { match
     estimate,
     regions,
     guide: chosen ? { id: chosen.id, name: chosen.name } : null,
+    route: road
+      ? { source: "osrm", note: OSRM_ATTRIBUTION, geometry: road.geometry }
+      : {
+          source: "straight-line",
+          note: `Road router unavailable: straight-line distance × ${settings.roadFactor} at ${settings.averageSpeedKmh} km/h.`,
+          geometry: [],
+        },
     places: items.map((i) => ({
       id: i.id,
       slug: i.slug || i.id,
@@ -153,7 +165,7 @@ export async function quoteTour(input: TourRequest): Promise<TourQuote & { match
       lat: i.lat,
       lng: i.lng,
       image: i.photos[0]?.url || i.image,
-      priceNote: i.price?.note || (i.priceStatus === "not_found" ? "Price not published" : ""),
+      priceNote: i.price?.note || (i.priceStatus === "not_found" ? "Price not found" : ""),
     })),
   };
   if (input.startDate) {
