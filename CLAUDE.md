@@ -2,6 +2,22 @@
 
 @AGENTS.md
 
+## Always use Graphify (owner's standing instruction)
+
+Before reviewing, debugging or changing code, build/refresh the code knowledge graph and query it
+instead of grepping blindly (https://github.com/Graphify-Labs/graphify, code-only = local, no API key):
+
+```bash
+python3 -m venv /tmp/gvenv && /tmp/gvenv/bin/pip install "graphifyy[sql]"   # once per machine
+GRAPHIFY_BACKEND=none /tmp/gvenv/bin/graphify update .                       # after every change / git pull
+/tmp/gvenv/bin/graphify explain "authorize" --all                           # who calls what
+/tmp/gvenv/bin/graphify path "proxy.ts" "staff_roles"                         # how two things connect
+/tmp/gvenv/bin/graphify query "where are payments marked paid?"
+```
+
+Output lives in `graphify-out/` (git-ignored; `GRAPH_REPORT.md` = overview). `.graphifyignore` excludes
+`node_modules`, `.next`, data and assets. Work stage by stage: audit a stage with the graph, fix, test, commit.
+
 ## Stack
 
 - **Next.js 16.4 (App Router) + React 19.3 + TypeScript (strict) + Tailwind CSS 4.** Next 16 differs from older versions:
@@ -15,7 +31,9 @@
   Roles: OWNER / ADMIN / GUIDE / TOURIST (+ legacy PARTNER). Pure RBAC in `lib/auth/roles.ts` (`can`, `PERMISSIONS`);
   server helpers in `lib/auth/session.ts` (`currentUser`, `authorize(permission)` for actions/APIs,
   `requirePage(permission)` for pages). OWNER comes only from `OWNER_EMAILS`; other roles live in `staff_roles`.
-  `proxy.ts` gates `/admin/**` (owner/admin) and `/account`, `/guide` (signed in); every handler re-checks.
+  `proxy.ts` runs Neon Auth's middleware (validates + refreshes the session, redirects to sign-in) and, for
+  `/admin/**`, checks the role from the signed session cookie; every page/action/handler re-checks on the server.
+  Two auth layers still coexist: new code uses `authorize`/`requirePage`; legacy dispatchers use `requireStaff`.
   Legacy helpers `lib/hub/access.ts` (`staffSession`, `requireStaff`) map DB `manager` → `admin`.
 - **Payments:** Stripe hosted Checkout + webhook `app/api/payments/webhook/route.ts` (`lib/platform/commerce.ts`).
 - **Maps:** Leaflet + OpenStreetMap tiles (`components/hub/map.tsx`); optional OpenRouteService for road routes.
@@ -87,6 +105,8 @@ Everything except `NEXT_PUBLIC_*` is server-only — never import secrets into c
   Throw `HttpError(status, message)`; route dispatchers turn it into JSON.
 - State-changing requests: `origin(request)` (same-origin check) + `limit(request, key, max)` (DB rate limit).
 - Every admin mutation writes to `admin_audit` via `recordAudit()` (`lib/audit.ts`: who, role, action, target, details, IP, time).
+  For changes that must be atomic with their log entry use `sql.transaction([change, auditQuery(actor, await auditContext(), ...)])`.
+  Never return a Neon query from an `async` function you want to run later — queries are thenables and execute when awaited.
 - New admin pages live under `app/admin/*` (layout enforces `admin.access`), use server actions that start with
   `authorize(...)`, validate `FormData` with zod (`lib/admin/form.ts`) and paginate via `lib/admin/list.ts`.
 - Money is integer minor units (`*_minor`) + ISO currency. Never invent prices: unknown stays `null` / "not found".

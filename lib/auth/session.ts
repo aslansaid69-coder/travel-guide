@@ -1,6 +1,5 @@
 import "server-only";
 import { cache } from "react";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "./server";
 import { ownerEmails } from "./owner";
@@ -32,7 +31,8 @@ export const currentUser = cache(async (): Promise<CurrentUser | null> => {
   const email = user.email.toLowerCase();
   const sql = database();
   if (ownerEmails().includes(email)) {
-    await sql`INSERT INTO staff_roles (user_id,email,role) VALUES (${user.id},${user.email},'owner') ON CONFLICT (user_id) DO UPDATE SET email=EXCLUDED.email,role='owner'`;
+    // Write only when the row is missing or out of date (not on every request).
+    await sql`INSERT INTO staff_roles (user_id,email,role) VALUES (${user.id},${user.email},'owner') ON CONFLICT (user_id) DO UPDATE SET email=EXCLUDED.email,role='owner',updated_at=now() WHERE staff_roles.role<>'owner' OR staff_roles.email<>EXCLUDED.email`;
     return { id: user.id, email: user.email, name: user.name || "", role: "owner" };
   }
   const rows = await sql`SELECT role FROM staff_roles WHERE user_id=${user.id}`;
@@ -59,14 +59,4 @@ export async function requirePage(permission: Permission, next = "/admin") {
   return user;
 }
 
-/** Client IP and user agent for the audit log (best effort, never trusted for auth). */
-export async function requestContext() {
-  const h = await headers();
-  return {
-    ip:
-      h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "",
-    userAgent: (h.get("user-agent") || "").slice(0, 300),
-  };
-}
+export { requestContext } from "@/lib/request-context";
