@@ -3,11 +3,12 @@ import { requirePage } from "@/lib/auth/session";
 import { database } from "@/lib/db";
 import { likePattern, listParams, offset, PAGE_SIZE, type SearchParams } from "@/lib/admin/list";
 import { Badge, Empty, Filters, formatDate, Notice, PageHeader, Pagination } from "@/components/admin/ui";
-import { SubmitButton } from "@/components/admin/confirm";
-import { moderate } from "./actions";
+import { ConfirmButton, SubmitButton } from "@/components/admin/confirm";
+import { reviewPhotos } from "@/lib/reviews/store";
+import { moderate, remove } from "./actions";
 
 export const metadata = { title: "Reviews" };
-const STATUSES = ["pending", "approved", "rejected"] as const;
+const STATUSES = ["pending", "approved", "rejected"] as const; // "rejected" is shown as "hidden"
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requirePage("reviews.moderate", "/admin/reviews");
@@ -25,7 +26,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader
         title="Reviews"
-        intro="Traveller reviews appear on place pages after approval. Every review comes from a completed trip (“Verified trip”). Google reviews are shown live and cannot be edited."
+        intro="Traveller reviews appear on place pages after approval. Every review comes from a completed trip (“Verified trip”). Hidden reviews stay stored but are not shown; Delete removes them for good."
       >
         <Link className="admin-button" href="/admin/hub">
           Guide & trip reviews (travel desk) →
@@ -42,16 +43,29 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                 <strong>{String(r.place)}</strong>
               </Link>{" "}
               · {"★".repeat(Number(r.rating))} · {String(r.author_name)} · {formatDate(r.created_at as string)}{" "}
-              <Badge tone={r.status === "approved" ? "ok" : r.status === "rejected" ? "bad" : "warn"}>{String(r.status)}</Badge>{" "}
+              <Badge tone={r.status === "approved" ? "ok" : r.status === "rejected" ? "bad" : "warn"}>{r.status === "rejected" ? "hidden" : String(r.status)}</Badge>{" "}
               {r.verified ? <Badge tone="ok">Verified trip · {String(r.booking_ref)}</Badge> : null}
             </p>
             {r.title ? <strong>{String(r.title)}</strong> : null}
             <p style={{ whiteSpace: "pre-wrap" }}>{String(r.body)}</p>
+            {reviewPhotos(r.photos).length > 0 && (
+              <div className="review-photos">
+                {reviewPhotos(r.photos).map((ph) => (
+                  <a key={ph.url} href={ph.url} target="_blank" rel="noreferrer">
+                    <img src={ph.url} alt="Traveller photo" loading="lazy" />
+                  </a>
+                ))}
+              </div>
+            )}
             <form action={moderate} className="admin-actions">
               <input type="hidden" name="id" value={String(r.id)} />
               <input name="note" placeholder="Internal note (optional)" maxLength={500} defaultValue={String(r.moderation_note || "")} />
               <SubmitButton name="status" value="approved">Approve</SubmitButton>
-              <SubmitButton name="status" value="rejected" variant="default">Reject</SubmitButton>
+              <SubmitButton name="status" value="rejected" variant="default">Hide</SubmitButton>
+            </form>
+            <form action={remove} className="admin-actions">
+              <input type="hidden" name="id" value={String(r.id)} />
+              <ConfirmButton message="Delete this review permanently? This cannot be undone.">Delete</ConfirmButton>
             </form>
           </article>
         ))}

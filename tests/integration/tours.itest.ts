@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { database } from "../../lib/db";
 import { createBooking, getBooking, quoteTour } from "../../lib/tours/service";
 import { applyPaymentEvent, transition } from "../../lib/tours/payments";
-import { eligibleTrip, moderateReview, approvedReviews, submitReview } from "../../lib/reviews/store";
+import { eligibleTrip, moderateReview, approvedReviews, submitReview, deleteReview } from "../../lib/reviews/store";
 
 const sql = database();
 const user = { id: "it-user-1", email: "traveller@example.com" };
@@ -102,6 +102,10 @@ test("only travellers with a completed trip can review; reviews need moderation"
   assert.equal((await approvedReviews("kok-tobe")).reviews.some((r) => r.id === id), false, "pending reviews are hidden");
   await moderateReview({ id, status: "approved" }, "it-admin");
   const pub = await approvedReviews("kok-tobe");
-  assert.ok(pub.reviews.some((r) => r.id === id && r.verified));
+  assert.ok(pub.reviews.some((r) => r.id === id && r.verified && Array.isArray(r.photos)));
   assert.equal(pub.average, 5);
+  await moderateReview({ id, status: "rejected" }, "it-admin");
+  assert.equal((await approvedReviews("kok-tobe")).reviews.some((r) => r.id === id), false, "hidden reviews are not public");
+  assert.equal(await deleteReview(id), "kok-tobe");
+  await assert.rejects(deleteReview(id), /not found/);
 });

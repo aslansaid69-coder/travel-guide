@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { uploadPlacePhoto } from "@/app/admin/places/actions";
+import { shrinkImage } from "@/lib/client/shrink-image";
 
 /** Uploads photos one by one (each ≤ 4 MB) so large selections never exceed the request limit. */
 export function PhotoUpload({ placeId, enabled }: { placeId: string; enabled: boolean }) {
@@ -18,7 +19,7 @@ export function PhotoUpload({ placeId, enabled }: { placeId: string; enabled: bo
         <input value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={300} placeholder="Almaty, with love" />
       </label>
       <label>
-        Add photos <small>JPG, PNG or WebP, up to 4 MB each. Only photos you own or may publish.</small>
+        Add photos <small>JPG, PNG or WebP, large photos are resized automatically. Only photos you own or may publish.</small>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -34,7 +35,7 @@ export function PhotoUpload({ placeId, enabled }: { placeId: string; enabled: bo
                 const fd = new FormData();
                 fd.set("id", placeId);
                 fd.set("author", author);
-                fd.set("file", file);
+                fd.set("file", await shrinkImage(file));
                 const r = await uploadPlacePhoto(fd);
                 if (!r.ok) return setStatus(`${file.name}: ${r.error}`);
                 done++;
