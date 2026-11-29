@@ -279,7 +279,6 @@ export async function handlePlatform(request: Request, path: string[]) {
           ),
           sources: await sql`SELECT host,note FROM research_sources`,
           configured: {
-            google: !!process.env.GOOGLE_PLACES_API_KEY,
             search: !!process.env.TAVILY_API_KEY,
             ai: !!process.env.TRAVEL_AI_KEY,
           },
@@ -632,10 +631,6 @@ export async function handlePlatform(request: Request, path: string[]) {
         };
         await sql`UPDATE research_drafts SET data=${JSON.stringify(data)}::jsonb WHERE id=${b.id}`;
         return json(data);
-      }
-      if (b.action === "google") {
-        const { googleLive } = await import("./research");
-        return json(await googleLive(str(b.query, 300)));
       }
     }
     if (id === "guides") {

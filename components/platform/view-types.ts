@@ -5,7 +5,6 @@ import type {
   Guide,
   ResearchDraft,
 } from "@/lib/platform/types";
-import type { GooglePlace } from "@/lib/places/google-types";
 import type { candidates } from "@/lib/platform/guides";
 import type { publicGuide } from "@/lib/platform/store";
 
@@ -365,9 +364,4 @@ export type ResearchResult = {
   drafts?: ResearchDraft[];
   links?: { title: string; url: string }[];
   warnings?: string[];
-};
-export type GoogleLiveResult = {
-  places: GooglePlace[];
-  attribution: string;
-  liveOnly: boolean;
 };

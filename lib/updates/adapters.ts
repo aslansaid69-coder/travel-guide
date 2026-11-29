@@ -2,7 +2,6 @@ import { translateCandidates } from "@/lib/hub/translations";
 import { catalog, settings } from "@/lib/hub/store";
 import {
   discoverOSM,
-  discoverGoogle,
   exchangeRates,
   closureScan,
 } from "@/lib/hub/discovery";
@@ -201,7 +200,7 @@ export function adapters(): Adapter[] {
     {
       key: "places.discovery",
       kind: "places",
-      label: "Nearby discovery · Google / OSM",
+      label: "Nearby discovery · OpenStreetMap",
       load: async () => {
         if (!(await settings()).discoveryEnabled)
           return {
@@ -209,24 +208,10 @@ export function adapters(): Adapter[] {
             reason: "Discovery is disabled by the owner.",
             requests: 0,
           };
-        let googleFailed = false;
-        if (process.env.GOOGLE_PLACES_API_KEY) {
-          try {
-            return success(
-              { ...(await discoverGoogle()), provider: "Google Places" },
-              "Google Place IDs discovered for review. Other Google content is fetched live, not copied into the catalog.",
-              1,
-            );
-          } catch {
-            googleFailed = true;
-          }
-        }
         return success(
           { ...(await discoverOSM()), provider: "OpenStreetMap" },
-          googleFailed
-            ? "Google discovery unavailable; OSM fallback refreshed candidates for review."
-            : "OSM candidates refreshed for owner review; existing approvals retained.",
-          googleFailed ? 2 : 1,
+          "OSM candidates refreshed for owner review; existing approvals retained.",
+          1,
         );
       },
     },

@@ -77,24 +77,8 @@ export default async function Privacy() {
           camera playback contacts ipcam.kz. These providers receive normal
           connection information. We do not cache their video streams or map
           tiles for offline use. Google Maps links open an external service.
-          When Google Places is configured, live details are attributed to
-          Google and kept separate from the independently sourced catalog. See{" "}
-          <a
-            href="https://policies.google.com/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Google Privacy Policy
-          </a>{" "}
-          and{" "}
-          <a
-            href="https://maps.google.com/help/terms_maps/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Google Maps terms
-          </a>
-          .
+          Place data comes from OpenStreetMap, Wikipedia and OpenTripMap, credited on each
+          listing. Road routes are calculated by the public OSRM server from OpenStreetMap data.
         </p>
         <p>
           Saved records are processed by Neon and Vercel. Resend delivers

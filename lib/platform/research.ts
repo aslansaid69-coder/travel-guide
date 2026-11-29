@@ -787,42 +787,6 @@ export async function publishResearch(
   });
   return item;
 }
-// Only IDs are persisted from Google. Details stay in this response and are never sent to the text generator.
-export async function googleLive(query: string) {
-  if (!process.env.GOOGLE_PLACES_API_KEY)
-    throw new HttpError(
-      503,
-      "Configure the server-only Google Places API key for live reference results.",
-    );
-  await usage("google-places-research");
-  const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY,
-      "X-Goog-FieldMask":
-        "places.id,places.displayName,places.formattedAddress,places.regularOpeningHours,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.attributions,places.priceLevel",
-    },
-    body: JSON.stringify({
-      textQuery: query + " Almaty",
-      pageSize: 20,
-      locationBias: {
-        circle: {
-          center: { latitude: 43.2389, longitude: 76.8897 },
-          radius: 20000,
-        },
-      },
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(10000),
-    redirect: "error",
-  });
-  if (!r.ok) throw new HttpError(503, "Google live reference is unavailable.");
-  const d = JSON.parse(await boundedBody(r, 250000));
-  for (const p of d.places || [])
-    await database()`INSERT INTO content_candidates(source_key,external_id,kind,data) VALUES('google.place-ids',${p.id},'places',${JSON.stringify({ id: p.id, googlePlaceId: p.id, requiresOwnerContent: true })}::jsonb) ON CONFLICT DO NOTHING`;
-  return { places: d.places || [], attribution: "Google Maps", liveOnly: true };
-}
 async function osmDrafts(query: string, category: string, radiusKm: number) {
   const { overpass } = await import("@/lib/hub/discovery");
   const tag =

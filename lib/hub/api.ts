@@ -41,7 +41,7 @@ import {
 } from "./types";
 import { estimate } from "./core";
 import { createRequest, planSlots } from "./bookings";
-import { discoverOSM, discoverGoogle, googleDetails } from "./discovery";
+import { discoverOSM } from "./discovery";
 import { planPdf } from "./pdf";
 import { parseMenuText, parseMenuAI } from "./menu";
 const json = (data: unknown, status = 200) =>
@@ -214,21 +214,13 @@ export async function handle(request: Request, path: string[]) {
             process.env.RESEND_API_KEY &&
             (process.env.CONTACT_FROM || process.env.ALERT_FROM)
           ),
-          places: !!process.env.GOOGLE_PLACES_API_KEY,
+          places: true,
           menuAI: !!(
             process.env.MENU_AI_URL &&
             process.env.MENU_AI_KEY &&
             process.env.MENU_AI_MODEL
           ),
         },
-      });
-    }
-    if (resource === "google" && id) {
-      await requireStaff(["owner"]);
-      return json({
-        details: await googleDetails(id),
-        attribution:
-          "Google Maps · fetched live; do not copy provider content into the catalog.",
       });
     }
     throw new HttpError(404, "Not found.");
@@ -593,7 +585,7 @@ export async function handle(request: Request, path: string[]) {
     }
     if (b.action === "discovery") {
       await limit(request, "discovery", 4);
-      return json({ osm: await discoverOSM(), google: await discoverGoogle() });
+      return json({ osm: await discoverOSM() });
     }
     if (b.action === "approve-menu") {
       const draft = (

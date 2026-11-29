@@ -106,68 +106,6 @@ export async function discoverOSM() {
   );
   return { count: items.length, items };
 }
-export async function discoverGoogle() {
-  if (!process.env.GOOGLE_PLACES_API_KEY)
-    return { configured: false, count: 0 };
-  const r = await fetch(
-    "https://places.googleapis.com/v1/places:searchNearby",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY,
-        "X-Goog-FieldMask": "places.id",
-      },
-      body: JSON.stringify({
-        includedTypes: [
-          "tourist_attraction",
-          "museum",
-          "restaurant",
-          "cafe",
-          "shopping_mall",
-          "park",
-        ],
-        maxResultCount: 20,
-        locationRestriction: {
-          circle: {
-            center: { latitude: 43.2389, longitude: 76.8897 },
-            radius: 6000,
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(10000),
-      cache: "no-store",
-    },
-  );
-  if (!r.ok) throw new Error("Source Google discovery failed.");
-  const d = JSON.parse(await boundedBody(r, 100000));
-  const ids = (d.places || [])
-    .map((p: { id: string }) => p.id)
-    .filter((id: unknown) => typeof id === "string" && id.length < 220);
-  const sql = database();
-  for (const id of ids)
-    await sql`INSERT INTO content_candidates(source_key,external_id,kind,data) VALUES('google.place-ids',${id},'places',${JSON.stringify({ id, googlePlaceId: id, requiresOwnerContent: true })}::jsonb) ON CONFLICT DO NOTHING`;
-  return { configured: true, count: ids.length };
-}
-// Google permits persistent Place IDs. Other Google details are fetched live, never copied into the OSM catalog/cache.
-export async function googleDetails(id: string) {
-  if (!process.env.GOOGLE_PLACES_API_KEY)
-    throw new Error("Google Places is not configured.");
-  const r = await fetch(
-    `https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`,
-    {
-      headers: {
-        "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY,
-        "X-Goog-FieldMask":
-          "id,displayName,rating,userRatingCount,businessStatus,regularOpeningHours,googleMapsUri,attributions",
-      },
-      signal: AbortSignal.timeout(10000),
-      cache: "no-store",
-    },
-  );
-  if (!r.ok) throw new Error("Google details unavailable.");
-  return JSON.parse(await boundedBody(r, 150000));
-}
 export async function exchangeRates(): Promise<Rates> {
   const r = await fetch("https://nationalbank.kz/rss/rates_all.xml", {
     signal: AbortSignal.timeout(10000),
