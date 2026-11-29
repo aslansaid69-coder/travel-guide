@@ -25,7 +25,7 @@ export function HubHeader() {
           <T>Plan your trip</T>
         </a>
         <a href="/account">
-          <T>My plans</T>
+          <T ru="Мои поездки" kk="Менің сапарларым">My trips</T>
         </a>
         <Link href="/guides">Guides</Link>
         <LanguageSwitch />

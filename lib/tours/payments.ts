@@ -59,8 +59,8 @@ export async function startCheckout(booking: BookingRow, user: { id: string; ema
     title: `Almaty tour · ${booking.start_date}`,
     description: `Prepayment for a ${booking.days}-day tour (${booking.place_ids.length} places, ${booking.adults + booking.children} travellers). The remaining amount is settled after the trip.`,
     customerEmail: booking.email,
-    successUrl: `${siteUrl}/bookings/${booking.id}?paid=1`,
-    cancelUrl: `${siteUrl}/bookings/${booking.id}?cancelled=1`,
+    successUrl: `${siteUrl}/bookings/${booking.id}/success`,
+    cancelUrl: `${siteUrl}/bookings/${booking.id}/cancelled`,
     idempotencyKey: `checkout:${paymentId}`,
     expiresInMinutes: 30,
   });
