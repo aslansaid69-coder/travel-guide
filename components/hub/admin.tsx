@@ -235,28 +235,6 @@ export function HubAdmin() {
                   <p>
                     {c.kind} · {c.source_key}
                   </p>
-                  {c.source_key === "google.place-ids" && (
-                    <>
-                      <p>
-                        Google Place ID saved. Fetch live details, then add
-                        independently sourced owner content before approval.
-                      </p>
-                      <button
-                        onClick={async () => {
-                          try {
-                            const result = await api(
-                              `google/${encodeURIComponent(c.external_id)}`,
-                            );
-                            setMessage(JSON.stringify(result.details));
-                          } catch (e) {
-                            setMessage((e as Error).message);
-                          }
-                        }}
-                      >
-                        View live Google details
-                      </button>
-                    </>
-                  )}
                   <details>
                     <summary>Source record</summary>
                     <pre>{JSON.stringify(c.data, null, 2)}</pre>

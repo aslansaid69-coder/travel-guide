@@ -7,10 +7,8 @@ import {
   Field,
   Status,
   Empty,
-  platform,
 } from "./shared";
 import type {
-  GoogleLiveResult,
   ResearchDraftRow,
   ResearchResult,
   ResearchView,
@@ -25,8 +23,7 @@ export function ResearchDesk() {
     [edit, setEdit] = useState(""),
     [result, setResult] = useState<ResearchResult | null>(null),
     [priceURL, setPriceURL] = useState(""),
-    [confirmPrice, setConfirmPrice] = useState(false),
-    [google, setGoogle] = useState<GoogleLiveResult | null>(null);
+    [confirmPrice, setConfirmPrice] = useState(false);
   const select = (row: ResearchDraftRow) => {
     setSelected(row);
     setEdit(
@@ -66,7 +63,7 @@ export function ResearchDesk() {
               );
             }}
           >
-            <Field label="Place name, category + area, or named Google Maps URL">
+            <Field label="Place name, or category + area">
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -106,24 +103,6 @@ export function ResearchDesk() {
               <Button primary busy={s.busy}>
                 Search & create drafts
               </Button>
-              <Button
-                type="button"
-                busy={s.busy}
-                onClick={async () => {
-                  try {
-                    setGoogle(
-                      await platform<GoogleLiveResult>("admin/research", {
-                        action: "google",
-                        query,
-                      }),
-                    );
-                  } catch (e) {
-                    s.setMessage((e as Error).message);
-                  }
-                }}
-              >
-                Live Google reference
-              </Button>
             </div>
           </form>
           {result && (
@@ -142,40 +121,6 @@ export function ResearchDesk() {
                 </p>
               ))}
             </>
-          )}
-          {google && (
-            <div className="platform-detail">
-              <img
-                src="https://maps.gstatic.com/mapfiles/api-3/images/google_white5_hdpi.png"
-                width="100"
-                alt="Google Maps"
-                style={{ background: "#1F3A4D", padding: 8 }}
-              />
-              <p className="platform-muted">
-                Live reference only. Google content is not copied to the
-                permanent catalog or used to generate descriptions.
-              </p>
-              {google.places.map((p) => (
-                <div className="platform-evidence" key={p.id}>
-                  <strong>{p.displayName?.text}</strong>
-                  <p>
-                    {p.formattedAddress} · {p.rating || "Unrated"} ·{" "}
-                    {p.businessStatus}
-                  </p>
-                  <p>
-                    {p.regularOpeningHours?.weekdayDescriptions?.join("; ")}
-                  </p>
-                  <a href={p.googleMapsUri} target="_blank" rel="noreferrer">
-                    View on Google Maps ↗
-                  </a>
-                  {p.attributions?.map((a, i) => (
-                    <p key={i}>
-                      <a href={a.providerUri}>{a.provider}</a>
-                    </p>
-                  ))}
-                </div>
-              ))}
-            </div>
           )}
         </section>
         <section className="platform-card">

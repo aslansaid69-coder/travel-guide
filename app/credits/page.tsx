@@ -85,9 +85,8 @@ export default function Credits() {
           </a>
           . Their source and attribution remain attached to each listing. Owner
           text and independently supplied photographs retain their own source
-          credits. Google details, when configured, are fetched live and
-          attributed separately. Driving routes, when configured, are credited
-          to openrouteservice by HeiGIT and OpenStreetMap contributors.
+          credits. Driving routes are calculated by OSRM (project-osrm.org) from
+          OpenStreetMap data.
         </p>
         <p>
           PDF exports embed Noto Sans under the SIL Open Font License; its
