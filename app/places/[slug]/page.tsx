@@ -11,6 +11,7 @@ import { RouteMap } from "@/components/tours/route-map";
 import { ReviewForm } from "@/components/tours/review-form";
 import { siteUrl } from "@/lib/site";
 import { T } from "@/components/hub/language";
+import { uploadsConfigured } from "@/lib/uploads";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -122,6 +123,15 @@ export default async function PlacePage({ params }: Props) {
                   </header>
                   {r.title && <strong>{r.title}</strong>}
                   <p>{r.body}</p>
+                  {r.photos.length > 0 && (
+                    <div className="review-photos">
+                      {r.photos.map((ph) => (
+                        <a key={ph.url} href={ph.url} target="_blank" rel="noreferrer">
+                          <img src={ph.url} alt={`Photo by ${ph.author || r.author}`} loading="lazy" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </article>
               ))}
               {!ours.reviews.length && (
@@ -136,7 +146,7 @@ export default async function PlacePage({ params }: Props) {
                   <summary>
                     <T ru="Оставить отзыв о поездке" kk="Сапар туралы пікір қалдыру">Review your trip</T>
                   </summary>
-                  <ReviewForm placeId={item.id} slug={item.slug || item.id} defaultName={user.name} />
+                  <ReviewForm placeId={item.id} slug={item.slug || item.id} defaultName={user.name} photos={uploadsConfigured()} />
                 </details>
               ) : (
                 <p className="hub-caption">
@@ -173,7 +183,7 @@ export default async function PlacePage({ params }: Props) {
                         )}
                       </>
                     ) : (
-                      <T ru="Цена не опубликована — уточните на месте" kk="Баға жарияланбаған">Price not published — check on site</T>
+                      <T ru="Цена не найдена — уточните на месте" kk="Баға табылмады — орнында нақтылаңыз">Price not found — check on site</T>
                     )}
                   </dd>
                 </div>

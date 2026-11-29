@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { database } from "@/lib/db";
 import { HttpError } from "@/lib/hub/security";
+import { uploadImage } from "@/lib/uploads";
+
+export const MAX_REVIEW_PHOTOS = 3;
+export type ReviewPhoto = { url: string; author: string };
 
 export const reviewInput = z.object({
   placeId: z.string().trim().min(1).max(120),
@@ -39,14 +43,24 @@ export async function eligibleTrip(userId: string, placeId: string): Promise<str
   return rows[0] ? String(rows[0].ref) : null;
 }
 
-export async function submitReview(user: { id: string }, raw: unknown) {
+/** Saves a pending review; optional photos are uploaded only after the trip is verified. */
+export async function submitReview(user: { id: string }, raw: unknown, files: File[] = []) {
   const input = reviewInput.parse(raw);
+  const images = files.filter((f) => f.size > 0);
+  if (images.length > MAX_REVIEW_PHOTOS) throw new HttpError(400, `Up to ${MAX_REVIEW_PHOTOS} photos per review.`);
   const ref = await eligibleTrip(user.id, input.placeId);
   if (!ref)
     throw new HttpError(403, "Reviews are open to travellers after a completed trip that included this place.");
+  const photos: ReviewPhoto[] = [];
+  for (const file of images) photos.push({ url: await uploadImage(file, "reviews"), author: input.authorName });
   const id = `rv_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
-  await database()`INSERT INTO place_reviews(id,place_id,user_id,author_name,booking_ref,rating,title,body,language,verified,status) VALUES(${id},${input.placeId},${user.id},${input.authorName},${ref},${input.rating},${input.title},${input.body},${input.language},true,'pending')`;
+  await database()`INSERT INTO place_reviews(id,place_id,user_id,author_name,booking_ref,rating,title,body,language,verified,status,photos) VALUES(${id},${input.placeId},${user.id},${input.authorName},${ref},${input.rating},${input.title},${input.body},${input.language},true,'pending',${JSON.stringify(photos)}::jsonb)`;
   return id;
+}
+
+export function reviewPhotos(value: unknown): ReviewPhoto[] {
+  const parsed = z.array(z.object({ url: z.string().url(), author: z.string().default("") })).safeParse(value);
+  return parsed.success ? parsed.data : [];
 }
 
 export type PublicReview = {
@@ -58,11 +72,12 @@ export type PublicReview = {
   language: string;
   verified: boolean;
   createdAt: string;
+  photos: ReviewPhoto[];
 };
 export async function approvedReviews(placeId: string, limit = 30) {
   const sql = database();
   const [rows, stats] = await Promise.all([
-    sql`SELECT id,author_name,rating,title,body,language,verified,created_at FROM place_reviews WHERE place_id=${placeId} AND status='approved' ORDER BY created_at DESC LIMIT ${limit}`,
+    sql`SELECT id,author_name,rating,title,body,language,verified,created_at,photos FROM place_reviews WHERE place_id=${placeId} AND status='approved' ORDER BY created_at DESC LIMIT ${limit}`,
     sql`SELECT count(*)::int AS n, avg(rating)::float AS avg FROM place_reviews WHERE place_id=${placeId} AND status='approved'`,
   ]);
   return {
@@ -76,6 +91,7 @@ export async function approvedReviews(placeId: string, limit = 30) {
         language: String(r.language),
         verified: Boolean(r.verified),
         createdAt: String(r.created_at),
+        photos: reviewPhotos(r.photos),
       }),
     ),
     count: Number(stats[0]?.n || 0),
@@ -94,4 +110,11 @@ export async function moderateReview(raw: unknown, actorId: string) {
     await database()`UPDATE place_reviews SET status=${m.status},moderation_note=${m.note},moderated_by=${actorId},moderated_at=now(),updated_at=now() WHERE id=${m.id} RETURNING place_id`;
   if (!rows.length) throw new HttpError(404, "Review not found.");
   return { ...m, placeId: String(rows[0].place_id) };
+}
+
+/** Permanently removes a review (admin). Uploaded photos stay in Blob storage unless removed there. */
+export async function deleteReview(id: string) {
+  const rows = await database()`DELETE FROM place_reviews WHERE id=${z.string().trim().min(1).max(60).parse(id)} RETURNING place_id`;
+  if (!rows.length) throw new HttpError(404, "Review not found.");
+  return String(rows[0].place_id);
 }

@@ -457,3 +457,4 @@
 .home-tour-num{position:absolute;top:12px;right:14px;font-family:var(--font-serif),serif;font-size:1.6rem;color:#ff6b35}
 .home-tour-hint{display:inline-flex;align-items:center;gap:6px;color:var(--text-secondary,#647078)}
 .place-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.review-photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.review-photos img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block}

@@ -11,7 +11,11 @@ export async function postReview(_prev: ReviewState, formData: FormData): Promis
   try {
     const user = await authorize("review.write");
     await actionLimit("review", 10, user.id);
-    await submitReview(user, formObject(formData));
+    await submitReview(
+      user,
+      formObject(formData),
+      formData.getAll("photos").filter((f): f is File => typeof f !== "string"),
+    );
     revalidatePath(`/places/${String(formData.get("slug") || "")}`);
     return { ok: true, message: "Thank you! Your review will appear after a quick check by our team." };
   } catch (error) {
