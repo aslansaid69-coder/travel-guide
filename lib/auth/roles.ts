@@ -27,7 +27,7 @@ export const PERMISSIONS = {
   "places.import": STAFF,
   "places.ai": STAFF,
   "guides.view": STAFF,
-  "guides.manage": OWNER,
+  "guides.manage": STAFF,
   "bookings.view": STAFF,
   "bookings.manage": STAFF,
   "payments.view": STAFF,

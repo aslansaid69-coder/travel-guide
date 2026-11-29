@@ -51,7 +51,7 @@ const imp: PlaceImport = {
 
 test.before(async () => {
   await sql`DELETE FROM hub_slots WHERE item_id LIKE 'wiki-9990%'`;
-  await sql`DELETE FROM hub_catalog WHERE id LIKE 'wiki-9990%' OR id LIKE 'g-%'`;
+  await sql`DELETE FROM hub_catalog WHERE id LIKE 'wiki-9990%' OR id LIKE 'osm-N123456'`;
 });
 
 test("import draft keeps licensed fields, generates a unique slug and is not published", async () => {
@@ -70,21 +70,21 @@ test("import draft keeps licensed fields, generates a unique slug and is not pub
   assert.equal(second.slug, "central-state-museum-of-kazakhstan-2");
 });
 
-test("Google imports never store address, hours or photos", async () => {
+test("OSM imports keep address, hours and the OSM id; only persisted fields are stored", async () => {
   const g = await draftFromImport({
     ...imp,
-    provider: "google",
-    externalId: "ChIJabcdefgh12345",
-    address: "Should not persist",
-    persisted: ["externalId", "name", "lat", "lng", "category"],
-    description: "Google text must not persist",
+    provider: "osm",
+    externalId: "N123456",
+    address: "Dostyk Ave 1, Almaty",
+    hours: "Mo-Su 10:00-22:00",
+    persisted: ["externalId", "name", "lat", "lng", "category", "address", "hours"],
   });
-  assert.equal(g.address, "");
-  assert.equal(g.photos.length, 0);
-  assert.equal(g.image, "");
-  assert.equal(g.googlePlaceId, "ChIJabcdefgh12345");
-  assert.ok(g.googleFetchedAt);
-  assert.equal(g.researchEvidence?.descriptionSource, undefined);
+  assert.equal(g.id, "osm-N123456");
+  assert.equal(g.osmId, "N123456");
+  assert.equal(g.address, "Dostyk Ave 1, Almaty");
+  assert.equal(g.hours, "Mo-Su 10:00-22:00");
+  assert.equal(g.photos.length, 0, "photos were not in the persisted list");
+  assert.equal(g.region, "Almaty");
 });
 
 test("search, status filter, escaped wildcards", async () => {

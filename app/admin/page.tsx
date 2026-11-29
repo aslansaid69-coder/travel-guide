@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { database } from "@/lib/db";
-import { claudeConfigured } from "@/lib/ai/claude";
+import { aiConfigured } from "@/lib/ai/groq";
 import { paymentProvider } from "@/lib/payments";
 import { configuredProviders } from "@/lib/places/providers";
 import { BOOKING_STATUSES, STATUS_LABELS, statusTone, type BookingStatus } from "@/lib/tours/status";
@@ -66,9 +66,9 @@ export default async function Dashboard() {
   const setup = [
     { label: "Database", ok: !!process.env.DATABASE_URL },
     { label: "Sign-in (Neon Auth)", ok: !!process.env.NEON_AUTH_BASE_URL && !!process.env.NEON_AUTH_COOKIE_SECRET },
-    { label: "Claude (ANTHROPIC_API_KEY)", ok: claudeConfigured() },
+    { label: "Free AI (GROQ_API_KEY)", ok: aiConfigured() },
     { label: `Payments (${pay.label}${pay.configured() && pay.testMode() ? ", test mode" : ""})`, ok: pay.configured() },
-    { label: "Google Places", ok: !!process.env.GOOGLE_PLACES_API_KEY },
+    { label: "Photo uploads (Vercel Blob)", ok: !!process.env.BLOB_READ_WRITE_TOKEN },
     { label: `Place import: ${configuredProviders().map((p) => p.id).join(", ")}`, ok: true },
     { label: "Email (Resend)", ok: !!process.env.RESEND_API_KEY },
   ];

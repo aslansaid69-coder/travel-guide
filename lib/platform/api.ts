@@ -1,3 +1,4 @@
+import { can, roleFromDatabase } from "@/lib/auth/roles";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { database } from "@/lib/db";
@@ -639,16 +640,13 @@ export async function handlePlatform(request: Request, path: string[]) {
     }
     if (id === "guides") {
       if (b.action === "save") {
-        if (staff.role !== "owner")
-          throw new HttpError(
-            403,
-            "Owner access required to edit guide terms and rates.",
-          );
+        if (!can(roleFromDatabase(staff.role), "guides.manage"))
+          throw new HttpError(403, "Owner or admin access required to edit guides.");
         return json(await saveGuide(b.guide, staff.id));
       }
       if (b.action === "invite") {
-        if (staff.role !== "owner")
-          throw new HttpError(403, "Owner access required.");
+        if (!can(roleFromDatabase(staff.role), "guides.manage"))
+          throw new HttpError(403, "Owner or admin access required.");
         return json(await inviteGuide(str(b.id, 120), staff.id));
       }
       if (b.action === "candidates")

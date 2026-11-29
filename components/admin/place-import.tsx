@@ -82,7 +82,7 @@ export function PlaceImport({ providers, initial }: { providers: ProviderInfo[];
                     {r.category}
                   </p>
                   <p className="admin-muted">
-                    {r.provider === "google" ? "Google Maps" : r.provider === "opentripmap" ? "OpenTripMap / © OpenStreetMap" : "Wikipedia"}
+                    {r.provider === "osm" ? "© OpenStreetMap contributors" : r.provider === "opentripmap" ? "OpenTripMap / © OpenStreetMap" : "Wikipedia"}
                     {r.photoAttribution && (
                       <>
                         {" · Photo: "}
@@ -135,12 +135,6 @@ export function PlaceImport({ providers, initial }: { providers: ProviderInfo[];
               </article>
             ))}
           </div>
-          {provider === "google" && (
-            <p className="admin-muted">
-              Results and photos © Google. Only the place ID and coordinates (refreshed every 30 days) are stored; address, hours and
-              photos are shown live with attribution.
-            </p>
-          )}
         </section>
       )}
     </>

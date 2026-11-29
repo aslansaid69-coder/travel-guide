@@ -19,7 +19,8 @@
     "db:migrate:status": "node --env-file=.env.local --import tsx scripts/migrate.ts --dry-run",
     "db:migrate:prod": "node --import tsx scripts/migrate.ts",
     "test:local-db": "node --conditions=react-server --import tsx --test tests/integration/*.itest.ts",
-    "vercel-build": "node --import tsx scripts/predeploy.ts && next build --webpack"
+    "vercel-build": "node --import tsx scripts/predeploy.ts && next build --webpack",
+    "seed:owner": "node --env-file=.env.local --import tsx scripts/seed-owner.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -29,6 +30,7 @@
     "@neondatabase/serverless": "^1.2.1",
     "@pdf-lib/fontkit": "^1.1.1",
     "@upstash/qstash": "^2.12.2",
+    "@vercel/blob": "^2.9.0",
     "fast-xml-parser": "5.12.1",
     "hls.js": "1.7.4",
     "jose": "^6.2.17",

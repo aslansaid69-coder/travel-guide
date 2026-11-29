@@ -1,21 +1,21 @@
 import { HttpError } from "@/lib/hub/security";
 import type { PlaceProvider, ProviderId } from "../types";
-import { google } from "./google";
+import { osm } from "./osm";
 import { opentripmap } from "./opentripmap";
 import { wikipedia } from "./wikipedia";
 
-/** Registry of interchangeable place sources. Add a provider here to make it selectable. */
-export const PROVIDERS: Record<ProviderId, PlaceProvider> = { google, opentripmap, wikipedia };
+/** Registry of interchangeable, free place sources. Add a provider here to make it selectable. */
+export const PROVIDERS: Record<ProviderId, PlaceProvider> = { osm, wikipedia, opentripmap };
 
 export function configuredProviders() {
   return Object.values(PROVIDERS).filter((p) => p.configured());
 }
 
-/** PLACES_PROVIDER pins the default; otherwise Google → OpenTripMap → Wikipedia. */
+/** PLACES_PROVIDER pins the default; otherwise OpenStreetMap. */
 export function defaultProvider(): PlaceProvider {
   const pinned = process.env.PLACES_PROVIDER as ProviderId | undefined;
   if (pinned && PROVIDERS[pinned]?.configured()) return PROVIDERS[pinned];
-  return configuredProviders()[0] ?? wikipedia;
+  return osm;
 }
 
 export function provider(id: string): PlaceProvider {

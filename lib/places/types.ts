@@ -1,6 +1,6 @@
 import type { CatalogItem, Photo } from "@/lib/hub/types";
 
-export type ProviderId = "google" | "opentripmap" | "wikipedia";
+export type ProviderId = "osm" | "opentripmap" | "wikipedia";
 export type Category = CatalogItem["category"];
 
 /** One row in the admin "Add place" search results. Display-only. */
@@ -13,7 +13,7 @@ export type PlaceSearchResult = {
   lng: number | null;
   rating: number | null;
   ratingCount: number | null;
-  /** Thumbnail to display now. Google thumbnails go through /api/places/photo and are never stored. */
+  /** Thumbnail to display in the search results (Wikimedia Commons). */
   photoUrl: string;
   photoAttribution: string;
   photoAttributionUrl: string;

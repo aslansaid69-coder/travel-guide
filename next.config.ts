@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  // One photo per request (≤ 4 MB) plus multipart overhead; Vercel functions accept up to 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   outputFileTracingIncludes: {
     "/api/hub/[[...path]]": ["./assets/fonts/**/*"],
     "/api/hub/[...path]": ["./assets/fonts/**/*"],

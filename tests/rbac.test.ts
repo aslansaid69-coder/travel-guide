@@ -22,7 +22,6 @@ test("only owner and admin can open the admin panel", () => {
 
 test("owner-only permissions are denied to admins", () => {
   for (const p of [
-    "guides.manage",
     "payments.refund",
     "pricing.manage",
     "assistant.manage",
@@ -42,6 +41,7 @@ test("admins can run day-to-day operations", () => {
     "reviews.moderate",
     "assistant.conversations",
     "audit.view",
+    "guides.manage",
   ] as const)
     assert.equal(can("admin", p), true, p);
 });

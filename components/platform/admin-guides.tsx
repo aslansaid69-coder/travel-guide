@@ -42,7 +42,7 @@ export function GuidesAdmin() {
     [edit, setEdit] = useState<GuideDraft | null>(null),
     [requestId, setRequestId] = useState(""),
     [matches, setMatches] = useState<GuideCandidate[]>([]);
-  const owner = s.data?.staff?.role === "owner";
+  const owner = s.data?.staff?.role === "owner" || s.data?.staff?.role === "admin";
   return (
     <Shell
       title="The people behind the journey."

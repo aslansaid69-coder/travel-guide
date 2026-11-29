@@ -56,8 +56,8 @@ export async function slugTaken(slug: string, exceptId = "") {
 export async function findImported(provider: PlaceImport["provider"], externalId: string) {
   const sql = database();
   const rows =
-    provider === "google"
-      ? await sql`SELECT id FROM hub_catalog WHERE data->>'googlePlaceId'=${externalId} LIMIT 1`
+    provider === "osm"
+      ? await sql`SELECT id FROM hub_catalog WHERE data->>'osmId'=${externalId} LIMIT 1`
       : provider === "opentripmap"
         ? await sql`SELECT id FROM hub_catalog WHERE data->>'openTripMapId'=${externalId} LIMIT 1`
         : await sql`SELECT id FROM hub_catalog WHERE id=${`wiki-${externalId}`} OR data->'researchEvidence'->'descriptionSource'->>'url'=${`https://en.wikipedia.org/?curid=${externalId}`} LIMIT 1`;
@@ -71,14 +71,17 @@ export async function existingExternalIds(provider: PlaceImport["provider"], ids
     const rows = await sql`SELECT id FROM hub_catalog WHERE id = ANY(${ids.map((i) => `wiki-${i}`)}::text[])`;
     return new Map(rows.map((r) => [String(r.id).slice(5), String(r.id)]));
   }
-  const field = provider === "google" ? "googlePlaceId" : "openTripMapId";
+  const field = provider === "osm" ? "osmId" : "openTripMapId";
   const rows = await sql`SELECT id, data->>${field} AS ext FROM hub_catalog WHERE data->>${field} = ANY(${ids}::text[])`;
   return new Map(rows.map((r) => [String(r.ext), String(r.id)]));
 }
 
+/** More than ~50 km from Almaty centre counts as Almaty Region. */
+const far = (imp: Pick<PlaceImport, "lat" | "lng">) => Math.hypot(imp.lat - 43.2389, imp.lng - 76.8897) > 0.5;
+
 /** Builds a draft catalog item from an import, keeping only fields the provider allows us to store. */
 export async function draftFromImport(imp: PlaceImport): Promise<CatalogItem> {
-  const id = `${imp.provider === "wikipedia" ? "wiki" : imp.provider === "google" ? "g" : "otm"}-${imp.externalId}`
+  const id = `${imp.provider === "wikipedia" ? "wiki" : imp.provider === "osm" ? "osm" : "otm"}-${imp.externalId}`
     .replace(/[^a-zA-Z0-9_-]/g, "-")
     .slice(0, 120);
   const slug = await uniqueSlug(imp.name, (s) => slugTaken(s, id));
@@ -90,9 +93,11 @@ export async function draftFromImport(imp: PlaceImport): Promise<CatalogItem> {
     lat: imp.lat,
     lng: imp.lng,
     category: imp.category,
-    city: imp.address === "Almaty Region" ? "" : "Almaty",
-    region: imp.address === "Almaty Region" ? "Almaty Region" : "Almaty",
+    city: far(imp) ? "" : "Almaty",
+    region: far(imp) ? "Almaty Region" : "Almaty",
     address: imp.persisted.includes("address") ? imp.address : "",
+    hours: imp.persisted.includes("hours") ? imp.hours : "",
+    phone: imp.persisted.includes("phone") ? imp.phone : "",
     website: imp.persisted.includes("website") ? imp.website : "",
     photos: imp.persisted.includes("photos") ? imp.photos : [],
     image: imp.persisted.includes("photos") ? imp.photos[0]?.url || "" : "",
@@ -105,8 +110,7 @@ export async function draftFromImport(imp: PlaceImport): Promise<CatalogItem> {
           licenceUrl: imp.photos[0].licenceUrl,
         }
       : undefined,
-    googlePlaceId: imp.provider === "google" ? imp.externalId : "",
-    googleFetchedAt: imp.provider === "google" ? now : "",
+    osmId: imp.provider === "osm" ? imp.externalId : "",
     openTripMapId: imp.provider === "opentripmap" ? imp.externalId : "",
     source: imp.attribution,
     sourceUrl: imp.descriptionSourceUrl,

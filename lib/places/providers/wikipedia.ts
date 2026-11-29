@@ -68,6 +68,24 @@ export async function commonsPhotos(files: string[]): Promise<Photo[]> {
   return photos;
 }
 
+/** Short licensed summary of one Wikipedia article (REST API, free). */
+export async function wikipediaSummary(lang: string, title: string) {
+  if (!/^[a-z]{2}$/.test(lang)) return null;
+  const d = await fetchJson<{
+    extract?: string;
+    content_urls?: { desktop?: { page?: string } };
+    originalimage?: { source?: string };
+  }>(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, {
+    label: "Wikipedia",
+  });
+  const file = d.originalimage?.source?.match(/\/([^/]+\.(?:jpe?g|png|webp|tiff?))$/i)?.[1];
+  return {
+    extract: clean(d.extract, 1500),
+    url: d.content_urls?.desktop?.page || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`,
+    image: file ? `File:${decodeURIComponent(file).replace(/_/g, " ")}` : "",
+  };
+}
+
 export const wikipedia: PlaceProvider = {
   id: "wikipedia",
   label: "Wikipedia + Wikimedia Commons (free)",

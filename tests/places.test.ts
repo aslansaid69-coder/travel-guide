@@ -39,7 +39,7 @@ test("photo lines round-trip and reject non-https URLs", () => {
 });
 
 test("every researched price is sourced, dated and valid; estimates are labelled", () => {
-  assert.equal(prices.length, 7);
+  assert.equal(prices.length, 8);
   for (const r of prices) {
     const p = priceSchema.parse(r.price);
     assert.match(p.sourceUrl, /^https:\/\//, r.id);
@@ -47,8 +47,8 @@ test("every researched price is sourced, dated and valid; estimates are labelled
     assert.ok(p.max >= p.min, r.id);
     if (p.type === "free") assert.equal(p.max, 0, r.id);
   }
-  const estimated = prices.filter((r) => r.price.source === "estimated").map((r) => r.id).sort();
-  assert.deepEqual(estimated, ["big-almaty-lake", "charyn"]);
+  const parks = prices.filter((r) => r.price.min === 86500).map((r) => r.id).sort();
+  assert.deepEqual(parks, ["big-almaty-lake", "charyn", "wiki-8039701"], "official 2026 national-park tariff");
 });
 
 test("CSV export neutralises spreadsheet formulas and quotes", async () => {

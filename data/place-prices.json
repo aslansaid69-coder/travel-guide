@@ -80,30 +80,45 @@
     "id": "charyn",
     "priceStatus": "found",
     "price": {
-      "type": "range",
-      "min": 73000,
-      "max": 150000,
+      "type": "per-person",
+      "min": 86500,
+      "max": 86500,
       "currency": "KZT",
-      "source": "estimated",
-      "updatedAt": "2026-11-27",
-      "checkedAt": "2026-11-27",
-      "sourceUrl": "https://charyncanyon.org/hours-and-fees/",
-      "note": "No official 2026 tariff found. Published figures range 730–1,500 ₸ per person; eco-taxi 500 ₸ each way, vehicle 100–500 ₸. Cash only. Owner should confirm."
+      "source": "auto-detected",
+      "updatedAt": "2026-11-29",
+      "checkedAt": "2026-11-29",
+      "sourceUrl": "https://en.tengrinews.kz/kazakhstan_news/Outdoor-getaways-to-become-more-expensive-entrance-fees-to-270657",
+      "note": "Charyn National Park 2026 tariff: 0.2 MCI = 865 ₸ per pedestrian per day (MCI 4,325 ₸). Car 0.6 MCI = 2,595 ₸. Under-18 entry reported free from 17 Mar 2026."
     }
   },
   {
     "id": "big-almaty-lake",
     "priceStatus": "found",
     "price": {
-      "type": "range",
-      "min": 20000,
-      "max": 65000,
+      "type": "per-person",
+      "min": 86500,
+      "max": 86500,
       "currency": "KZT",
-      "source": "estimated",
-      "updatedAt": "2026-11-27",
-      "checkedAt": "2026-11-27",
-      "sourceUrl": "https://www.kazakhstantourism.org/big-almaty-lake/",
-      "note": "Ile-Alatau National Park eco-fee; no official 2026 tariff found. Reports range 200–650 ₸ per person, cash. Owner should confirm."
+      "source": "auto-detected",
+      "updatedAt": "2026-11-29",
+      "checkedAt": "2026-11-29",
+      "sourceUrl": "https://en.tengrinews.kz/kazakhstan_news/Outdoor-getaways-to-become-more-expensive-entrance-fees-to-270657",
+      "note": "Ile-Alatau National Park 2026 tariff: 0.2 MCI = 865 ₸ per pedestrian per day (MCI 4,325 ₸). Car 0.6 MCI = 2,595 ₸. Under-18 entry reported free from 17 Mar 2026."
+    }
+  },
+  {
+    "id": "wiki-8039701",
+    "priceStatus": "found",
+    "price": {
+      "type": "per-person",
+      "min": 86500,
+      "max": 86500,
+      "currency": "KZT",
+      "source": "auto-detected",
+      "updatedAt": "2026-11-29",
+      "checkedAt": "2026-11-29",
+      "sourceUrl": "https://en.tengrinews.kz/kazakhstan_news/Outdoor-getaways-to-become-more-expensive-entrance-fees-to-270657",
+      "note": "Kolsai Lakes National Park (includes Lake Kaindy) 2026 tariff: 0.2 MCI = 865 ₸ per pedestrian per day; car 0.6 MCI = 2,595 ₸. Under-18 entry reported free from 17 Mar 2026."
     }
   }
 ]

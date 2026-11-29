@@ -44,7 +44,7 @@ export const photoSchema = z.object({
   licence: text(200).default(""),
   licenceUrl: text(800).default(""),
   /** owner = uploaded/linked by staff; wikimedia/opentripmap = licensed import. */
-  provider: z.enum(["owner", "wikimedia", "opentripmap"]).default("owner"),
+  provider: z.enum(["owner", "upload", "wikimedia", "opentripmap"]).default("owner"),
 });
 export type Photo = z.infer<typeof photoSchema>;
 export const slugSchema = text(120).regex(
