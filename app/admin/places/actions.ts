@@ -18,6 +18,7 @@ import {
   updatePlace,
 } from "@/lib/places/store";
 import { draftDescription, type GeneratedDescription } from "@/lib/ai/describe";
+import { GROQ_MODEL } from "@/lib/ai/groq";
 import type { PlaceSearchResult } from "@/lib/places/types";
 import { parsePhotos } from "@/lib/places/photos";
 import { uploadImage } from "@/lib/uploads";
@@ -75,7 +76,7 @@ export async function generateDescription(
     const item = await getPlace(z.string().max(120).parse(placeId));
     if (!item) throw new HttpError(404, "Place not found.");
     const draft = await draftDescription(item, z.string().max(1500).parse(notes));
-    await recordAudit(actor, "place.ai.describe", item.id, { model: "claude" });
+    await recordAudit(actor, "place.ai.describe", item.id, { model: GROQ_MODEL });
     return { ok: true, data: draft };
   } catch (error) {
     return fail(error);

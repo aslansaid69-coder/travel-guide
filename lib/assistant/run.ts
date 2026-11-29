@@ -1,105 +1,96 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { claude, claudeError, CLAUDE_MODEL } from "@/lib/ai/claude";
+import { AiUnavailable, groqChat, aiConfigured, type ChatMessage } from "@/lib/ai/groq";
 import { GROUNDING_RULES, type AssistantSettings } from "./settings";
-import { runTool, TOOLS, type ToolAction, type ToolContext } from "./tools";
+import { bestFaq, detectLang, FAQ, NO_ANSWER, rankPlaces, wantsPrice, type Lang } from "./faq";
+import { estimateFor, entrancePrice, nameIn, placeFact, publishedPlaces } from "./tools";
 
 export type AssistantEvent =
   | { type: "start"; conversationId: string }
   | { type: "text"; delta: string }
-  | { type: "tool"; name: string }
-  | { type: "action"; action: ToolAction }
   | { type: "done"; text: string; tools: string[]; usage: { input: number; output: number } }
   | { type: "error"; message: string };
 
-const MAX_STEPS = 6;
-type Msg = Anthropic.Beta.BetaMessageParam;
-
 /**
- * Manual tool-use loop on the Messages API with streaming text.
- * Tools run on our server against our own database; tool input is validated with zod
- * (eager input streaming means the API does not validate it for us).
+ * Simple, free assistant: find matching places in OUR database (+ a price estimate when
+ * asked), then one Groq (Llama) call grounded in that data. When the key is missing, the
+ * free limit is hit or the call fails, a built-in FAQ answer is returned instead.
  */
 export async function* runAssistant(opts: {
   history: { role: "user" | "assistant"; content: string }[];
   userText: string;
-  lang: ToolContext["lang"];
+  lang: Lang;
   settings: AssistantSettings;
 }): AsyncGenerator<AssistantEvent> {
-  const ctx: ToolContext = { lang: opts.lang, actions: [] };
-  const messages: Msg[] = [
-    ...opts.history.map((m): Msg => ({ role: m.role, content: m.content })),
-    { role: "user", content: opts.userText },
-  ];
-  const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
-  const system: Anthropic.Beta.BetaTextBlockParam[] = [
-    { type: "text", text: `${opts.settings.systemPrompt}\n${GROUNDING_RULES}`, cache_control: { type: "ephemeral" } },
-    // Volatile context after the cached prefix.
-    { type: "text", text: `Today in Almaty: ${today}. Interface language: ${opts.lang}.` },
-  ];
-  let text = "";
-  const toolsUsed: string[] = [];
-  const usage = { input: 0, output: 0 };
+  const lang = detectLang(opts.userText, opts.lang);
+  const recent = [...opts.history.slice(-2).map((m) => m.content), opts.userText].join(" ");
+  let places: Awaited<ReturnType<typeof publishedPlaces>>;
+  let estimate: Awaited<ReturnType<typeof estimateFor>> | null = null;
   try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const stream = claude().beta.messages.stream({
-        model: CLAUDE_MODEL,
-        max_tokens: 4000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        output_config: { effort: "low" },
-        system,
-        tools: TOOLS,
-        messages,
-      });
-      for await (const event of stream) {
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-          text += event.delta.text;
-          yield { type: "text", delta: event.delta.text };
-        }
-      }
-      const message = await stream.finalMessage();
-      usage.input += message.usage.input_tokens + (message.usage.cache_read_input_tokens || 0);
-      usage.output += message.usage.output_tokens;
-      if (message.stop_reason === "refusal") {
-        const note = "\n\nI can't help with that request. I can help you plan places, prices and guides in Almaty.";
-        text += note;
-        yield { type: "text", delta: note };
-        break;
-      }
-      if (message.stop_reason === "pause_turn") {
-        messages.push({ role: "assistant", content: message.content });
-        continue;
-      }
-      const calls = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-      if (!calls.length || message.stop_reason !== "tool_use") break;
-      messages.push({ role: "assistant", content: message.content });
-      for (const c of calls) {
-        toolsUsed.push(c.name);
-        yield { type: "tool", name: c.name };
-      }
-      const before = ctx.actions.length;
-      const results = await Promise.all(calls.map((c) => runTool(c.name, c.input, ctx)));
-      for (const action of ctx.actions.slice(before)) yield { type: "action", action };
-      messages.push({
-        role: "user",
-        content: calls.map(
-          (c, i): Anthropic.Beta.BetaToolResultBlockParam => ({
-            type: "tool_result",
-            tool_use_id: c.id,
-            content: results[i].content,
-            is_error: results[i].isError,
-          }),
-        ),
-      });
-      if (step === MAX_STEPS - 1) {
-        const note = "\n\n(I stopped here to keep things short — ask me to continue.)";
-        text += note;
-        yield { type: "text", delta: note };
-      }
+    const all = await publishedPlaces();
+    places = rankPlaces(opts.userText, all, 5);
+    if (!places.length) places = rankPlaces(recent, all, 3);
+    if (places.length && wantsPrice(opts.userText)) {
+      const adults = Number(opts.userText.match(/(\d{1,2})\s*(?:people|persons|adults|чел|взросл|адам)/i)?.[1] || 2);
+      estimate = await estimateFor(places.slice(0, 3).map((p) => p.id), lang, Math.min(40, Math.max(1, adults))).catch(() => null);
     }
-    yield { type: "done", text, tools: toolsUsed, usage };
-  } catch (error) {
-    yield { type: "error", message: claudeError(error).message };
+  } catch {
+    places = [];
   }
+  const used = ["search", ...(estimate ? ["estimate"] : [])];
+
+  if (aiConfigured()) {
+    const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    const data = {
+      places: places.map((p) => placeFact(p, lang)),
+      tourEstimate: estimate,
+      faq: FAQ.map((f) => f.answer[lang]),
+    };
+    const messages: ChatMessage[] = [
+      {
+        role: "system",
+        content: `${opts.settings.systemPrompt}\n${GROUNDING_RULES}\nToday in Almaty: ${today}. Reply in: ${lang === "ru" ? "Russian" : lang === "kk" ? "Kazakh" : "English"}.\nDATA (JSON, from our database; the only facts you may use):\n${JSON.stringify(data)}`,
+      },
+      ...opts.history.slice(-8).map((m): ChatMessage => ({ role: m.role, content: m.content.slice(0, 1500) })),
+      { role: "user", content: opts.userText },
+    ];
+    try {
+      const r = await groqChat(messages, { maxTokens: 600, temperature: 0.3, timeoutMs: 15000 });
+      yield { type: "text", delta: r.text };
+      yield { type: "done", text: r.text, tools: [...used, "groq"], usage: r.usage };
+      return;
+    } catch (error) {
+      if (!(error instanceof AiUnavailable)) throw error;
+      // fall through to the built-in answer
+    }
+  }
+  const text = fallbackAnswer(opts.userText, lang, places, estimate);
+  yield { type: "text", delta: text };
+  yield { type: "done", text, tools: [...used, "faq"], usage: { input: 0, output: 0 } };
+}
+
+function fallbackAnswer(
+  message: string,
+  lang: Lang,
+  places: Awaited<ReturnType<typeof publishedPlaces>>,
+  estimate: Awaited<ReturnType<typeof estimateFor>> | null,
+) {
+  const parts: string[] = [];
+  if (places.length) {
+    const head = { en: "From our catalog:", ru: "Из нашего каталога:", kk: "Біздің каталогтан:" }[lang];
+    const entry = { en: "entry", ru: "вход", kk: "кіру" }[lang];
+    parts.push(
+      head + "\n" + places.map((p) => `• ${nameIn(p, lang)} — ${entry}: ${entrancePrice(p)} → /places/${p.slug || p.id}`).join("\n"),
+    );
+  }
+  if (estimate) {
+    const label = {
+      en: `Approximate tour for ${estimate.travellers}: ${estimate.approximateTotal} (${estimate.days} day(s), ≈ ${estimate.distanceKm} km). Final price may differ. Build it: ${estimate.bookAt}`,
+      ru: `Примерная цена тура на ${estimate.travellers} чел.: ${estimate.approximateTotal} (${estimate.days} дн., ≈ ${estimate.distanceKm} км). Итог может отличаться. Собрать: ${estimate.bookAt}`,
+      kk: `${estimate.travellers} адамға шамамен баға: ${estimate.approximateTotal} (${estimate.days} күн, ≈ ${estimate.distanceKm} км). Соңғы баға өзгеруі мүмкін: ${estimate.bookAt}`,
+    }[lang];
+    parts.push(label);
+  }
+  const faq = bestFaq(message);
+  if (faq && !(estimate && faq.id === "price")) parts.push(faq.answer[lang]);
+  return parts.length ? parts.join("\n\n") : NO_ANSWER[lang];
 }
