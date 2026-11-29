@@ -11,6 +11,7 @@ import { offerGuide } from "./guides";
 import { releaseEarnings } from "./payouts";
 import { commerceSettings } from "./store";
 import { findPrices } from "./research";
+import { expirePendingBookings } from "@/lib/tours/payments";
 export const localDate = (date = new Date()) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Almaty",
@@ -38,6 +39,7 @@ export async function platformTick(force = false) {
       details.push({ step: name, status: "failed" });
     }
   };
+  await step("tour-hold-expiry", expirePendingBookings);
   await step("guide-offer-timeouts", async () => {
     const expired =
       await sql`UPDATE guide_assignments SET status='expired',updated_at=now() WHERE status='offered' AND expires_at<=now() RETURNING request_id`;

@@ -8,7 +8,9 @@ import { STATUS_LABELS } from "@/lib/tours/status";
 import { paymentProvider } from "@/lib/payments";
 import { HubFooter, HubHeader } from "@/components/hub/shared";
 import { RouteMap } from "@/components/tours/route-map";
+import { AutoRefresh } from "@/components/tours/auto-refresh";
 import { pricingSettings } from "@/lib/tours/service";
+import site from "@/data/site.json";
 import { cancelBooking, payBooking } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +47,8 @@ export default async function BookingPage({
         </h1>
         {sp.paid && b.status === "pending" && (
           <p className="tour-disclaimer" role="status">
-            Thank you! We are waiting for the payment confirmation from the bank — this page updates within a minute.
+            <AutoRefresh />
+            Thank you! We are waiting for the payment confirmation from the bank — this page updates by itself within a minute.
           </p>
         )}
         {sp.notice && <p className="tour-disclaimer" role="status">{sp.notice}</p>}
@@ -138,6 +141,11 @@ export default async function BookingPage({
                 <li>Your guide confirms the day plan (status: Confirmed).</li>
                 <li>After the tour we settle the final amount (status: Completed) and you can review each place.</li>
               </ol>
+              <p>
+                Questions or changes?{" "}
+                <a href={`mailto:${site.contactEmail}?subject=${encodeURIComponent(`Booking ${b.id}`)}`}>Write to our team</a>{" "}
+                — please include your booking number {b.id}.
+              </p>
             </section>
           </aside>
         </div>

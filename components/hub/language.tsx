@@ -183,7 +183,15 @@ const kk: Record<string, string> = {
   Places: "Орындар",
   Reviews: "Пікірлер",
   "Verified trip": "Расталған сапар",
+  "Add to tour": "Турға қосу",
+  "Details & reviews": "Толығырақ",
+  "Free entry": "Кіру тегін",
 };
+Object.assign(words, {
+  "Add to tour": "Добавить в тур",
+  "Details & reviews": "Подробнее и отзывы",
+  "Free entry": "Вход свободный",
+});
 const Context = createContext<{
   lang: Lang;
   setLang: (v: Lang) => void;

@@ -22,6 +22,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Bookings" intro="Self-service tours. Status: pending → paid → confirmed → completed, or cancelled / refunded.">
+        <a className="admin-button" href="/admin/bookings/export" download>
+          Export CSV
+        </a>
         <Link className="admin-button" href="/admin/hub">
           Travel-desk requests →
         </Link>

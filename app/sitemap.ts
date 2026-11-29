@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/site";
 import { guidesPublic } from "@/lib/platform/store";
+import { catalog } from "@/lib/hub/store";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const guides = await guidesPublic().catch(() => []);
+  const [guides, places] = await Promise.all([
+    guidesPublic().catch(() => []),
+    catalog().catch(() => []),
+  ]);
   return [
     {
       url: siteUrl,
@@ -10,6 +14,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 1,
     },
+    { url: `${siteUrl}/build`, changeFrequency: "daily", priority: 0.9 },
+    ...places.map((p) => ({
+      url: `${siteUrl}/places/${p.slug || p.id}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
     ...[
       "explore",
       "plan",

@@ -87,7 +87,9 @@ export function CatalogCard({
         )}
         {item.hours && <p className="hub-caption">{item.hours}</p>}
         <p className="hub-card-price">
-          {p
+          {p?.type === "free"
+            ? t("Free entry")
+            : p
             ? `${money(p.min, p.currency)}${p.max !== p.min ? ` – ${money(p.max, p.currency)}` : ""} · ${t(p.source === "owner-confirmed" ? "Confirmed price" : "Estimate")}`
             : t("Price to confirm")}
         </p>
@@ -203,13 +205,15 @@ export function CatalogCard({
             {t("Add to plan")}
           </button>
         ) : (
-          <a
-            className="button button-outline"
-            href={`/plan?add=${encodeURIComponent(item.id)}`}
-          >
-            {t("Add to plan")}
-            <Plus size={15} />
-          </a>
+          <>
+            <a className="button button-accent" href={`/build?add=${encodeURIComponent(item.id)}`}>
+              {t("Add to tour")}
+              <Plus size={15} />
+            </a>
+            <a className="button button-outline" href={`/places/${encodeURIComponent(item.slug || item.id)}`}>
+              {t("Details & reviews")}
+            </a>
+          </>
         )}
       </div>
     </article>
