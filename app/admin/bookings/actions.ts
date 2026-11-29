@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { authorize } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
 import { back, failure, isRedirect, parseForm } from "@/lib/admin/form";
-import { refundBooking, transition } from "@/lib/tours/payments";
+import { notifyTraveller, refundBooking, transition } from "@/lib/tours/payments";
 import { HttpError } from "@/lib/hub/security";
 
 const statusForm = z.object({
@@ -22,6 +22,7 @@ export async function changeBookingStatus(formData: FormData) {
     const prev = await transition(f.id, f.to, actor.id, f.note || `Set to ${f.to} by staff`);
     if (!prev) throw new HttpError(409, `This booking cannot move to “${f.to}” from its current status.`);
     await recordAudit(actor, `booking.${f.to}`, f.id, { from: prev, note: f.note });
+    await notifyTraveller(f.id, f.to).catch(() => {});
     revalidatePath("/admin/bookings");
   } catch (error) {
     if (isRedirect(error)) throw error;

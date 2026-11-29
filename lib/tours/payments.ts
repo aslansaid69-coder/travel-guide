@@ -64,7 +64,11 @@ export async function startCheckout(booking: BookingRow, user: { id: string; ema
     idempotencyKey: `checkout:${paymentId}`,
     expiresInMinutes: 30,
   });
-  await sql`INSERT INTO tour_payments(id,booking_id,provider,provider_session_id,amount_minor,currency,status,livemode,checkout_url) VALUES(${paymentId},${booking.id},${provider.id},${session.sessionId},${booking.amount_due_minor},${booking.currency},'created',${session.livemode},${session.url})`;
+  await sql.transaction([
+    sql`INSERT INTO tour_payments(id,booking_id,provider,provider_session_id,amount_minor,currency,status,livemode,checkout_url) VALUES(${paymentId},${booking.id},${provider.id},${session.sessionId},${booking.amount_due_minor},${booking.currency},'created',${session.livemode},${session.url})`,
+    // Keep holding the guide until the provider's checkout session (30 min) has expired.
+    sql`UPDATE tour_bookings SET expires_at=GREATEST(expires_at, now()+interval '35 minutes') WHERE id=${booking.id} AND status='pending'`,
+  ]);
   return { url: session.url };
 }
 
@@ -92,6 +96,13 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
       await sql`UPDATE tour_bookings SET paid_minor=paid_minor+${e.amountMinor} WHERE id=${e.bookingId}`;
       const prev = await transition(e.bookingId, "paid", `webhook:${provider}`, `Payment ${e.paymentId}`);
       const b = await getBooking(e.bookingId);
+      if (!prev && b && b.status === "cancelled") {
+        // Money arrived for a booking that had already expired/cancelled: never lose it silently.
+        await transitionNote(b.id, `Payment ${e.paymentId} received after cancellation — refund or reinstate.`);
+        if (process.env.ALERT_TO)
+          await notify(`tour-paid-cancelled:${b.id}:${e.paymentId}`, process.env.ALERT_TO, "Payment received for a cancelled booking", `Booking ${b.id} was cancelled before this payment arrived. Refund it or contact the traveller.\n${siteUrl}/admin/bookings/${b.id}`).catch(() => {});
+        return "paid-after-cancel";
+      }
       if (b) {
         await notify(
           `tour-paid:${b.id}`,
@@ -101,6 +112,7 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
         ).catch(() => {});
         if (process.env.ALERT_TO)
           await notify(`tour-paid-owner:${b.id}`, process.env.ALERT_TO, "New paid tour booking", `${b.id} · ${b.start_date}\n${siteUrl}/admin/bookings/${b.id}`).catch(() => {});
+        await notifyGuide(b).catch(() => {});
       }
       return prev ? "paid" : "already-paid";
     }
@@ -143,4 +155,56 @@ export async function refundBooking(bookingId: string, amountMinor: number, reas
   const result = await paymentProvider().refund(String(payment.provider_payment_id), amountMinor, bookingId, reason);
   await transitionNote(bookingId, `Refund ${result.refundId} requested by ${actor} (${amountMinor / 100}): ${reason}`);
   return result;
+}
+
+/** Tells the chosen guide about a newly paid tour (email from the guide profile). */
+async function notifyGuide(b: BookingRow) {
+  if (!b.guide_id) return;
+  const g = (await database()`SELECT data->>'email' AS email, data->>'name' AS name FROM guides WHERE id=${b.guide_id}`)[0];
+  if (!g?.email) return;
+  await notify(
+    `tour-paid-guide:${b.id}`,
+    String(g.email),
+    `New tour on ${b.start_date}`,
+    `Hello ${String(g.name || "")}, a traveller booked a ${b.days}-day tour with you starting ${b.start_date} (${b.adults + b.children} travellers). The team will confirm the details with you.\n${siteUrl}/guide`,
+  );
+}
+
+const STATUS_MAIL: Partial<Record<BookingStatus, { subject: string; body: (b: BookingRow) => string }>> = {
+  confirmed: {
+    subject: "Your Almaty tour is confirmed",
+    body: (b) => `Great news! Your tour on ${b.start_date} is confirmed${b.guide_name ? ` with ${b.guide_name}` : ""}. Your guide will contact you before the trip.`,
+  },
+  completed: {
+    subject: "Thank you for travelling with us",
+    body: () => "We hope you loved Almaty! You can now leave a verified review for each place you visited — it helps other travellers a lot.",
+  },
+  cancelled: {
+    subject: "Your Almaty tour was cancelled",
+    body: (b) => `Your booking for ${b.start_date} was cancelled.${b.paid_minor > 0 ? " Any refund follows our cancellation terms; we will contact you." : ""}`,
+  },
+};
+
+/** Emails the traveller when staff move their booking forward (best effort, idempotent per status). */
+export async function notifyTraveller(bookingId: string, status: BookingStatus) {
+  const mail = STATUS_MAIL[status];
+  const b = await getBooking(bookingId);
+  if (!mail || !b) return;
+  await notify(`tour-${status}:${b.id}`, b.email, mail.subject, `${mail.body(b)}\n${siteUrl}/bookings/${b.id}`);
+}
+
+/**
+ * Cancels unpaid bookings whose hold expired and that have no checkout still open,
+ * so dashboards stay accurate and guides are released. Runs from the 15-minute job.
+ */
+export async function expirePendingBookings() {
+  const rows = await database()`
+    WITH gone AS (
+      UPDATE tour_bookings b SET status='cancelled', cancelled_at=now(), updated_at=now(), version=b.version+1, expires_at=NULL
+      WHERE b.status='pending' AND b.expires_at < now()
+        AND NOT EXISTS (SELECT 1 FROM tour_payments p WHERE p.booking_id=b.id AND p.status='created' AND p.created_at > now() - interval '40 minutes')
+      RETURNING b.id)
+    INSERT INTO tour_booking_events(booking_id,from_status,to_status,actor,note)
+    SELECT id,'pending','cancelled','system','Hold expired without payment' FROM gone RETURNING booking_id`;
+  return rows.length;
 }

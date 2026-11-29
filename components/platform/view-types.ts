@@ -272,7 +272,21 @@ export type GuidesPublicView = {
   guides: PublicGuide[];
   reviews: { rating: number; body: string; created_at: string }[];
 };
+export type GuideTour = {
+  id: string;
+  status: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  travellers: number;
+  language: string;
+  notes: string;
+  contact: { name?: string; phone?: string };
+  placeIds: string[];
+  guideFeeMinor: number;
+};
 export type GuideWorkspaceView = {
+  tours: GuideTour[];
   guide: Guide;
   connect: { account: boolean; ready: boolean; configured: boolean };
   assignments: (AssignmentRow & {

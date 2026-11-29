@@ -363,6 +363,32 @@ export function GuideDashboard() {
             </Empty>
           )}
           <section className="platform-card platform-detail">
+            <h2>Tours booked online</h2>
+            {s.data.tours.length ? (
+              <ul className="platform-list">
+                {s.data.tours.map((t) => (
+                  <li key={t.id}>
+                    <strong>
+                      {t.startDate}
+                      {t.endDate !== t.startDate ? ` → ${t.endDate}` : ""}
+                    </strong>{" "}
+                    · {t.status} · {t.travellers} traveller(s) · {t.language.toUpperCase()} · {t.placeIds.length} place(s)
+                    <br />
+                    {t.contact.name} · <a href={`tel:${(t.contact.phone || "").replace(/[^+\d]/g, "")}`}>{t.contact.phone}</a>
+                    {t.notes && <p className="platform-muted">“{t.notes}”</p>}
+                    {t.guideFeeMinor > 0 && (
+                      <p className="platform-muted">
+                        Guide fee in the estimate: <Money amount={t.guideFeeMinor} currency="KZT" />
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="platform-muted">No online tours assigned to you yet.</p>
+            )}
+          </section>
+          <section className="platform-card platform-detail">
             <h2>Earnings ledger</h2>
             {s.data.transfers.length ? (
               s.data.transfers.map((t) => (

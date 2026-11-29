@@ -204,7 +204,26 @@ export async function handlePlatform(request: Request, path: string[]) {
       const a = await ownedGuide();
       const assignments =
         await sql`SELECT a.*,r.status AS booking_status,r.guest,r.paid_minor,r.payment_status,CASE WHEN r.status IN ('confirmed','completed') AND q.status='approved' THEN q.plan ELSE p.data END AS plan FROM guide_assignments a JOIN hub_requests r ON r.id=a.request_id JOIN hub_plans p ON p.id=r.plan_id LEFT JOIN hub_quotes q ON q.id=r.quote_id WHERE a.guide_id=${a.row.id} ORDER BY a.starts_at DESC LIMIT 100`;
+      // Self-service tours booked through /build. Traveller contacts unlock once paid.
+      const tours = (
+        await sql`SELECT b.id,b.status,b.start_date,b.end_date,b.days,b.adults,b.children,b.language,b.notes,b.contact,b.place_ids,b.estimate->'lines' AS lines FROM tour_bookings b WHERE b.guide_id=${a.row.id} AND b.status IN ('paid','confirmed','completed') ORDER BY b.start_date DESC LIMIT 100`
+      ).map((t) => ({
+        id: String(t.id),
+        status: String(t.status),
+        startDate: String(t.start_date).slice(0, 10),
+        endDate: String(t.end_date).slice(0, 10),
+        days: Number(t.days),
+        travellers: Number(t.adults) + Number(t.children),
+        language: String(t.language),
+        notes: String(t.notes || ""),
+        contact: t.contact as { name?: string; phone?: string },
+        placeIds: t.place_ids as string[],
+        guideFeeMinor: Number(
+          ((t.lines as { key: string; min: number }[] | null) || []).find((l) => l.key === "guide")?.min || 0,
+        ),
+      }));
       return json({
+        tours,
         guide: a.guide,
         connect: {
           account: !!a.row.stripe_account,
