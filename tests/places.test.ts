@@ -50,3 +50,12 @@ test("every researched price is sourced, dated and valid; estimates are labelled
   const estimated = prices.filter((r) => r.price.source === "estimated").map((r) => r.id).sort();
   assert.deepEqual(estimated, ["big-almaty-lake", "charyn"]);
 });
+
+test("CSV export neutralises spreadsheet formulas and quotes", async () => {
+  const { csvCell, csvRow } = await import("../lib/admin/csv");
+  assert.equal(csvCell("=HYPERLINK(1)"), `"'=HYPERLINK(1)"`);
+  assert.equal(csvCell("+7 700"), `"'+7 700"`);
+  assert.equal(csvCell('say "hi"'), `"say ""hi"""`);
+  assert.equal(csvCell(null), `""`);
+  assert.equal(csvRow([1, "a"]), `"1","a"`);
+});

@@ -32,8 +32,10 @@ export async function POST(request: Request) {
     const q = input.parse(await body(request));
     await limit(request, "assistant", settings.hourlyLimit);
     const sql = database();
-    const today = await sql`SELECT count(*)::int AS n FROM assistant_messages WHERE role='user' AND created_at > date_trunc('day', now())`;
-    if (Number(today[0]?.n || 0) >= settings.dailyLimit)
+    // Site-wide daily cost guard, independent of whether conversations are stored.
+    const dayKey = `assistant-day:${new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10)}`;
+    const today = await sql`INSERT INTO hub_rate_limits(key,hits,expires_at) VALUES(${dayKey},1,now()+interval '2 days') ON CONFLICT(key) DO UPDATE SET hits=hub_rate_limits.hits+1 RETURNING hits`;
+    if (Number(today[0]?.hits || 0) > settings.dailyLimit)
       return fail(429, "The assistant is very busy today. Please try again tomorrow or contact our team.");
     const user = await currentUser();
     const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0] || request.headers.get("x-forwarded-for")?.split(",")[0] || "local";
