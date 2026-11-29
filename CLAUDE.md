@@ -18,6 +18,17 @@ GRAPHIFY_BACKEND=none /tmp/gvenv/bin/graphify update .                       # a
 Output lives in `graphify-out/` (git-ignored; `GRAPH_REPORT.md` = overview). `.graphifyignore` excludes
 `node_modules`, `.next`, data and assets. Work stage by stage: audit a stage with the graph, fix, test, commit.
 
+## Hard rules (owner, 29 Nov 2026)
+
+- **Everything must be free** for the owner: no paid APIs, no card-required plans. Allowed: Leaflet + OSM tiles
+  (attribution), OSRM public routing with haversine fallback, Nominatim/Overpass, Wikipedia/Wikimedia Commons,
+  OpenTripMap (free key), Vercel Blob (free tier) for uploads, Groq free API (Llama) for AI with a built-in FAQ
+  fallback, Stripe Checkout card-only in test mode. **No Google Places.**
+- Never commit secrets; never invent prices or facts ("price not found" instead).
+- Every step: `npm run lint`, `npm test`, `npm run build`, commit, push, verify on the deployed site.
+- Production migrations run automatically on Vercel production builds (`vercel.json` → `npm run vercel-build`
+  → `scripts/predeploy.ts`). If a build cannot reach the DB the deploy fails and the old version keeps serving.
+
 ## Stack
 
 - **Next.js 16.4 (App Router) + React 19.3 + TypeScript (strict) + Tailwind CSS 4.** Next 16 differs from older versions:
