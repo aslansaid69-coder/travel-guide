@@ -79,7 +79,7 @@ function fallbackAnswer(
     const head = { en: "From our catalog:", ru: "Из нашего каталога:", kk: "Біздің каталогтан:" }[lang];
     const entry = { en: "entry", ru: "вход", kk: "кіру" }[lang];
     parts.push(
-      head + "\n" + places.map((p) => `• ${nameIn(p, lang)} — ${entry}: ${entrancePrice(p)} → /places/${p.slug || p.id}`).join("\n"),
+      head + "\n" + places.map((p) => `• ${nameIn(p, lang)} — ${entry}: ${localPrice(entrancePrice(p), lang)} → /places/${p.slug || p.id}`).join("\n"),
     );
   }
   if (estimate) {
@@ -94,3 +94,10 @@ function fallbackAnswer(
   if (faq && !(estimate && faq.id === "price")) parts.push(faq.answer[lang]);
   return parts.length ? parts.join("\n\n") : NO_ANSWER[lang];
 }
+
+const PRICE_WORDS: Record<Exclude<Lang, "en">, [string, string][]> = {
+  ru: [["price not found", "цена не найдена"], ["per person", "с человека"], ["per group", "за группу"], ["unofficial estimate", "неофициальная оценка"], ["free", "бесплатно"]],
+  kk: [["price not found", "баға табылмады"], ["per person", "адам басына"], ["per group", "топқа"], ["unofficial estimate", "ресми емес баға"], ["free", "тегін"]],
+};
+const localPrice = (text: string, lang: Lang) =>
+  lang === "en" ? text : PRICE_WORDS[lang].reduce((t, [en, local]) => t.replace(en, local), text);
