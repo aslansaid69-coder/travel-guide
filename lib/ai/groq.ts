@@ -21,7 +21,7 @@ export async function groqChat(
     throw new AiUnavailable(503, "AI is not configured: add the free GROQ_API_KEY in Vercel (console.groq.com → API Keys).");
   let response: Response;
   try {
-    response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    response = await fetch(`${process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1"}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({

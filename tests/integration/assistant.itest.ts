@@ -1,101 +1,67 @@
 /**
- * Exercises the real assistant loop (lib/assistant/run.ts) against a local fake of the
- * Messages streaming API, with real tool execution against the test database.
+ * The free assistant (lib/assistant/run.ts): grounded Groq call against a local fake
+ * OpenAI-compatible server, and the built-in FAQ fallback when AI is unavailable.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
-type Body = { messages: { role: string; content: unknown }[]; tools?: { name: string; eager_input_streaming?: boolean }[]; system?: unknown };
+type Body = { model: string; messages: { role: string; content: string }[] };
 const requests: Body[] = [];
-
-function sse(res: import("node:http").ServerResponse, events: [string, unknown][]) {
-  res.writeHead(200, { "content-type": "text/event-stream" });
-  for (const [event, data] of events) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  res.end();
-}
-const start = (id: string) => ["message_start", { type: "message_start", message: { id, type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }] as [string, unknown];
-const stop = (reason: string) => [
-  ["message_delta", { type: "message_delta", delta: { stop_reason: reason, stop_sequence: null }, usage: { output_tokens: 5 } }],
-  ["message_stop", { type: "message_stop" }],
-] as [string, unknown][];
+let status = 200;
 
 async function readBody(req: IncomingMessage) {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   return JSON.parse(Buffer.concat(chunks).toString()) as Body;
 }
-
 const server = createServer(async (req, res) => {
-  const body = await readBody(req);
-  requests.push(body);
-  const last = body.messages[body.messages.length - 1];
-  const hasToolResult = Array.isArray(last.content) && (last.content as { type: string }[]).some((b) => b.type === "tool_result");
-  if (!hasToolResult) {
-    // Turn 1: ask to run two tools in parallel.
-    sse(res, [
-      start("msg_1"),
-      ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "tu_1", name: "estimate_tour", input: {} } }],
-      ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"placeIds":["kok-tobe","panfilov"],"adults":2}' } }],
-      ["content_block_stop", { type: "content_block_stop", index: 0 }],
-      ["content_block_start", { type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "tu_2", name: "add_to_tour", input: {} } }],
-      ["content_block_delta", { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"placeId":"kok-tobe"}' } }],
-      ["content_block_stop", { type: "content_block_stop", index: 1 }],
-      ...stop("tool_use"),
-    ]);
-    return;
-  }
-  // Turn 2: answer in text after reading the tool results.
-  sse(res, [
-    start("msg_2"),
-    ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }],
-    ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Ориентировочно " } }],
-    ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "от X до Y." } }],
-    ["content_block_stop", { type: "content_block_stop", index: 0 }],
-    ...stop("end_turn"),
-  ]);
+  requests.push(await readBody(req));
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify({ choices: [{ message: { content: "Kok Tobe is lovely at sunset. Approximate price only." } }], usage: { prompt_tokens: 50, completion_tokens: 9 } }));
 });
 
-test("assistant streams text, runs tools server-side and emits add-to-tour actions", async () => {
-  await new Promise<void>((r) => server.listen(0, r));
-  const port = (server.address() as AddressInfo).port;
-  process.env.ANTHROPIC_API_KEY = "sk-ant-test";
-  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`;
+test.before(async () => {
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  process.env.GROQ_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+test.after(() => server.close());
+
+async function collect(userText: string, lang: "en" | "ru" | "kk" = "en") {
   const { runAssistant } = await import("../../lib/assistant/run");
   const { assistantSettingsSchema } = await import("../../lib/assistant/settings");
   const events = [];
-  for await (const e of runAssistant({ history: [], userText: "Сколько стоит Кок-Тобе и парк?", lang: "ru", settings: assistantSettingsSchema.parse({}) }))
-    events.push(e);
-  server.close();
-  const text = events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("");
-  assert.equal(text, "Ориентировочно от X до Y.");
-  assert.deepEqual(events.filter((e) => e.type === "tool").map((e) => (e as { name: string }).name), ["estimate_tour", "add_to_tour"]);
-  const action = events.find((e) => e.type === "action") as { action: { placeId: string } } | undefined;
-  assert.equal(action?.action.placeId, "kok-tobe");
-  assert.equal(events.at(-1)?.type, "done");
-  // Second request carried both tool results in ONE user message, with real data from our DB.
-  const second = requests[1].messages.at(-1)!.content as { type: string; tool_use_id: string; content: string; is_error: boolean }[];
-  assert.equal(second.length, 2);
-  const estimate = JSON.parse(second.find((b) => b.tool_use_id === "tu_1")!.content);
-  assert.match(estimate.approximateTotal, /₸/);
-  assert.match(estimate.disclaimer, /Approximate/);
-  assert.ok(requests[0].tools?.every((t) => t.eager_input_streaming === true));
-  assert.match(JSON.stringify(requests[0].system), /Never invent places, prices/);
+  for await (const e of runAssistant({ history: [], userText, lang, settings: assistantSettingsSchema.parse({}) })) events.push(e);
+  return events;
+}
+const done = (events: Awaited<ReturnType<typeof collect>>) => events.find((e) => e.type === "done") as { text: string; tools: string[] };
+
+test("AI answer is grounded in our places and the estimate engine", async () => {
+  process.env.GROQ_API_KEY = "test-key";
+  status = 200;
+  const events = await collect("How much is Kok Tobe for 3 people?");
+  const d = done(events);
+  assert.match(d.text, /Kok Tobe/);
+  assert.deepEqual(d.tools, ["search", "estimate", "groq"]);
+  const system = requests.at(-1)!.messages[0].content;
+  assert.match(system, /"id":"kok-tobe"/, "matching place sent as DATA");
+  assert.match(system, /"travellers":3/, "estimate for the stated group size");
+  assert.match(system, /Never invent/);
 });
 
-test("tool errors are returned to the model, not thrown", async () => {
-  const { runTool } = await import("../../lib/assistant/tools");
-  const ctx = { lang: "en" as const, actions: [] };
-  const bad = await runTool("estimate_tour", { placeIds: [] }, ctx);
-  assert.equal(bad.isError, true);
-  const unknown = await runTool("add_to_tour", { placeId: "does-not-exist" }, ctx);
-  assert.equal(unknown.isError, true);
-  assert.equal(ctx.actions.length, 0);
-  const search = await runTool("search_places", { query: "kok" }, ctx);
-  assert.equal(search.isError, false);
-  const rows = JSON.parse(search.content);
-  assert.ok(rows.some((r: { id: string; entrancePrice: string }) => r.id === "kok-tobe" && /₸/.test(r.entrancePrice)));
-  const nope = await runTool("drop_tables", {}, ctx);
-  assert.equal(nope.isError, true);
+test("free limit hit (429) falls back to the built-in answer with real prices", async () => {
+  status = 429;
+  const d = done(await collect("Сколько стоит Кок-Тобе?", "en"));
+  assert.ok(d.tools.includes("faq"));
+  assert.match(d.text, /Из нашего каталога/, "answers in the traveller's language");
+  assert.match(d.text, /₸|price not found/);
+});
+
+test("no key: FAQ answers general questions and never throws", async () => {
+  delete process.env.GROQ_API_KEY;
+  const d = done(await collect("How do I pay by card?"));
+  assert.match(d.text, /Stripe/);
+  const none = done(await collect("zzzz qqqq"));
+  assert.match(none.text, /\/build/);
 });

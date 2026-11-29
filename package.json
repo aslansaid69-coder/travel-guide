@@ -23,7 +23,6 @@
     "seed:owner": "node --env-file=.env.local --import tsx scripts/seed-owner.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
     "@fontsource/dm-serif-display": "^5.2.5",
     "@fontsource/inter": "^5.2.5",
     "@neon/auth": "^0.8.2",

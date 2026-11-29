@@ -47,8 +47,8 @@ Output lives in `graphify-out/` (git-ignored; `GRAPH_REPORT.md` = overview). `.g
   Two auth layers still coexist: new code uses `authorize`/`requirePage`; legacy dispatchers use `requireStaff`.
   Legacy helpers `lib/hub/access.ts` (`staffSession`, `requireStaff`) map DB `manager` → `admin`.
 - **Payments:** Stripe hosted Checkout + webhook `app/api/payments/webhook/route.ts` (`lib/platform/commerce.ts`).
-- **Maps:** Leaflet + OpenStreetMap tiles (`components/hub/map.tsx`); optional OpenRouteService for road routes.
-- **Places discovery:** Google Places API (New) / OSM Overpass / Wikipedia (`lib/hub/discovery.ts`, `lib/platform/research.ts`).
+- **Maps:** Leaflet + OpenStreetMap tiles (`components/tours/route-map.tsx`); road routes from the free public OSRM server (`lib/routing/osrm.ts`) with haversine fallback.
+- **Places discovery:** OSM Nominatim / Wikipedia / OpenTripMap (`lib/places/providers/*`); photos from Wikimedia Commons or admin uploads to Vercel Blob (`lib/uploads.ts`).
 - **Hosting:** Vercel (Node 22). Scheduled jobs via GitHub Actions OIDC (`.github/workflows`) or QStash.
 
 ## Layout
@@ -94,19 +94,19 @@ node --import tsx scripts/migrate.ts && npm run test:local-db
 
 ## Feature map (Nov 2026 upgrade)
 
-- Places: `lib/places/*` (providers google/opentripmap/wikipedia behind `PlaceProvider`), admin `app/admin/places`, public `app/places/[slug]`.
+- Places: `lib/places/*` (providers osm/opentripmap/wikipedia behind `PlaceProvider`), admin `app/admin/places`, public `app/places/[slug]`.
 - Pricing: `lib/pricing/estimate.ts` (`estimateTour`, pure, tested) + `lib/pricing/settings.ts`; server wrapper `lib/tours/service.ts` (`quoteTour`).
 - Tours: builder `app/build`, booking page `app/bookings/[id]`, lifecycle `lib/tours/status.ts`, payments `lib/tours/payments.ts`.
 - Payments: `lib/payments/*` (`PaymentProvider`, Stripe); webhook `app/api/payments/webhook` routes `metadata.kind=tour` events.
 - Guides: matching `lib/guides/match.ts`; owner editor `components/platform/admin-guides.tsx`.
-- Reviews: `lib/reviews/store.ts` (verified-trip only, moderation, live Google reviews).
-- Assistant: `app/api/assistant` (NDJSON stream) → `lib/assistant/run.ts` (Claude tool loop) + `tools.ts`; widget `components/assistant/chat.tsx`.
+- Reviews: `lib/reviews/store.ts` (verified-trip only, optional photos, approve/hide/delete).
+- Assistant: `app/api/assistant` (NDJSON) → `lib/assistant/run.ts` (place matching + estimate → one Groq call; built-in FAQ fallback in `faq.ts`); widget `components/assistant/chat.tsx`.
 
 ## Environment variables
 
 See `.env.example` (authoritative list). Core: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_AUTH_BASE_URL`,
-`NEON_AUTH_COOKIE_SECRET`, `OWNER_EMAILS`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`. AI: `ANTHROPIC_API_KEY`
-(server only). Places: `GOOGLE_PLACES_API_KEY`. Payments: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`.
+`NEON_AUTH_COOKIE_SECRET`, `OWNER_EMAILS`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`. AI: `GROQ_API_KEY`
+(server only, free). Uploads: `BLOB_READ_WRITE_TOKEN`. Places: `OPENTRIPMAP_API_KEY` (optional). Payments: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`.
 Everything except `NEXT_PUBLIC_*` is server-only — never import secrets into client components.
 
 ## Conventions
@@ -123,5 +123,4 @@ Everything except `NEXT_PUBLIC_*` is server-only — never import secrets into c
 - Money is integer minor units (`*_minor`) + ISO currency. Never invent prices: unknown stays `null` / "not found".
 - Migrations: add a new numbered file, keep it idempotent, register it in `scripts/migrate.ts`. Never edit an applied one.
 - UI copy supports EN/RU (`components/hub/language.tsx`); keep both when adding strings.
-- Respect provider terms: Google Places content needs attribution and must not be cached beyond what the terms allow
-  (only `place_id` may be stored indefinitely).
+- Respect provider terms: OSM attribution (ODbL), Nominatim max 1 request/second with a User-Agent, Commons author/licence.

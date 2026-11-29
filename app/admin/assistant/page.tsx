@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/roles";
 import { database } from "@/lib/db";
-import { claudeConfigured, CLAUDE_MODEL } from "@/lib/ai/claude";
+import { aiConfigured, GROQ_MODEL } from "@/lib/ai/groq";
 import { assistantSettings, GROUNDING_RULES } from "@/lib/assistant/settings";
 import { likePattern, listParams, offset, PAGE_SIZE, type SearchParams } from "@/lib/admin/list";
 import { Badge, Empty, Filters, formatDate, Notice, PageHeader, Pagination } from "@/components/admin/ui";
@@ -27,9 +27,9 @@ export default async function AssistantAdmin({ searchParams }: { searchParams: P
   const manage = can(user.role, "assistant.manage");
   return (
     <>
-      <PageHeader title="Travel assistant" intro={`Claude (${CLAUDE_MODEL}) with tools for our places, prices and guides. Answers stream to visitors; prices only come from the estimate engine.`}>
-        <Badge tone={!claudeConfigured() ? "bad" : s.enabled ? "ok" : "warn"}>
-          {!claudeConfigured() ? "ANTHROPIC_API_KEY missing" : s.enabled ? "On" : "Off"}
+      <PageHeader title="Travel assistant" intro={`Free Groq AI (${GROQ_MODEL}) answers from our own places, prices and FAQ. Without a key, or when the free limit is reached, the built-in FAQ answers so the chat never breaks. Prices only come from the estimate engine.`}>
+        <Badge tone={!aiConfigured() ? "warn" : s.enabled ? "ok" : "warn"}>
+          {!aiConfigured() ? "FAQ mode (add GROQ_API_KEY for AI)" : s.enabled ? "On" : "Off"}
         </Badge>
       </PageHeader>
       <Notice message={raw.notice} tone="ok" />
