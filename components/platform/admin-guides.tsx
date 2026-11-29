@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Shell, useResource, Button, Field, Status, Money } from "./shared";
 import type { Guide } from "@/lib/platform/types";
 import type { GuideCandidate, GuidesAdminView } from "./view-types";
+import { uploadGuidePhoto } from "@/app/admin/guides/actions";
+import { shrinkImage } from "@/lib/client/shrink-image";
 type GuideDraft = Omit<
   Guide,
   "languages" | "specialties" | "rateType" | "currency" | "status"
@@ -41,7 +43,8 @@ export function GuidesAdmin() {
   const s = useResource<GuidesAdminView>("admin/guides"),
     [edit, setEdit] = useState<GuideDraft | null>(null),
     [requestId, setRequestId] = useState(""),
-    [matches, setMatches] = useState<GuideCandidate[]>([]);
+    [matches, setMatches] = useState<GuideCandidate[]>([]),
+    [photoStatus, setPhotoStatus] = useState("");
   const owner = s.data?.staff?.role === "owner" || s.data?.staff?.role === "admin";
   return (
     <Shell
@@ -220,7 +223,7 @@ export function GuidesAdmin() {
                   ["name", "Full name"],
                   ["email", "Invitation email"],
                   ["phone", "Private phone"],
-                  ["photo", "Licensed photo URL"],
+                  ["photo", "Photo URL (or upload below)"],
                   ["country", "Actual country (ISO, e.g. KZ)"],
                 ] as const
               ).map(([key, label]) => (
@@ -236,6 +239,26 @@ export function GuidesAdmin() {
                 </Field>
               ))}
             </div>
+            <Field label="Upload photo (JPG/PNG/WebP)">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setPhotoStatus("Uploading…");
+                  const fd = new FormData();
+                  fd.set("file", await shrinkImage(file, 900));
+                  const r = await uploadGuidePhoto(fd);
+                  if (!r.ok) return setPhotoStatus(r.error);
+                  setPhotoStatus("Uploaded — press Save to keep it.");
+                  setEdit((d) => (d ? { ...d, photo: r.url } : d));
+                }}
+              />
+              {photoStatus && <small role="status">{photoStatus}</small>}
+              {edit.photo && <img src={edit.photo} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} />}
+            </Field>
             <div className="platform-form-row">
               <Field label="English biography">
                 <textarea

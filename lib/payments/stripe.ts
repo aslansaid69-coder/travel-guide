@@ -24,6 +24,7 @@ export const stripeProvider: PaymentProvider = {
       const session = await stripe().checkout.sessions.create(
         {
           mode: "payment",
+          allowed_payment_method_types: ["card"],
           customer_email: req.customerEmail,
           line_items: [
             {

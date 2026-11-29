@@ -255,6 +255,7 @@ async function prepareCheckout(
         },
       ],
       expires_at: Math.floor(Date.now() / 1000) + 1800,
+      allowed_payment_method_types: ["card"],
       success_url: `${siteUrl}/payment/${requestId}?plan=${r.plan_id}`,
       cancel_url: `${siteUrl}/checkout/${requestId}?plan=${r.plan_id}&payment=cancelled`,
     },
