@@ -1,5 +1,6 @@
 import { requirePage } from "@/lib/auth/session";
 import { can, roleFromDatabase, ROLE_LABELS } from "@/lib/auth/roles";
+import { ownerEmails } from "@/lib/auth/owner";
 import { database } from "@/lib/db";
 import { likePattern, listParams, offset, PAGE_SIZE, type SearchParams } from "@/lib/admin/list";
 import { Badge, Empty, Filters, formatDate, Notice, PageHeader, Pagination } from "@/components/admin/ui";
@@ -33,6 +34,7 @@ export default async function UsersPage({
     error = "The user directory is unavailable (Neon Auth tables not reachable).";
   }
   const manage = can(viewer.role, "users.manage");
+  const owners = ownerEmails();
   return (
     <>
       <PageHeader
@@ -54,7 +56,9 @@ export default async function UsersPage({
           </thead>
           <tbody>
             {rows.map((r) => {
-              const role = roleFromDatabase(r.role as string | null);
+              const stored = roleFromDatabase(r.role as string | null);
+              const stale = stored === "owner" && !owners.includes(String(r.email).toLowerCase());
+              const role = stale ? "tourist" : stored;
               const self = r.id === viewer.id;
               return (
                 <tr key={String(r.id)}>
@@ -63,7 +67,9 @@ export default async function UsersPage({
                     <small>{String(r.name || "")}</small>
                   </td>
                   <td>
-                    <Badge tone={role === "owner" ? "ok" : undefined}>{ROLE_LABELS[role]}</Badge>
+                    <Badge tone={role === "owner" ? "ok" : stale ? "bad" : undefined}>
+                      {stale ? "Owner (removed from OWNER_EMAILS)" : ROLE_LABELS[role]}
+                    </Badge>
                   </td>
                   <td>{formatDate(r.created_at as string)}</td>
                   {manage && (
