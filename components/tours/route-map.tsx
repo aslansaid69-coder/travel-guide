@@ -13,15 +13,18 @@ export function RouteMap({
   loop = true,
   height = 360,
   label = "Map of the selected places",
+  geometry,
 }: {
   points: MapPoint[];
   start?: { lat: number; lng: number; label: string };
   loop?: boolean;
   height?: number;
   label?: string;
+  /** Road polyline [lat, lng][]; when absent a dashed straight line joins the stops. */
+  geometry?: [number, number][];
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const key = JSON.stringify([points.map((p) => [p.lat, p.lng]), start?.lat, start?.lng]);
+  const key = JSON.stringify([points.map((p) => [p.lat, p.lng]), start?.lat, start?.lng, geometry?.length, geometry?.[1]]);
   useEffect(() => {
     let map: import("leaflet").Map | undefined;
     let disposed = false;
@@ -50,7 +53,8 @@ export function RouteMap({
         L.marker([p.lat, p.lng], { icon: pin(String(i + 1)), title: p.name }).bindPopup(el).addTo(map!);
       });
       if (start && loop && points.length) latlngs.push([start.lat, start.lng]);
-      if (latlngs.length > 1)
+      if (geometry && geometry.length > 1) L.polyline(geometry, { color: "#FF6B35", weight: 5, opacity: 0.9 }).addTo(map);
+      else if (latlngs.length > 1)
         L.polyline(latlngs, { color: "#FF6B35", weight: 4, opacity: 0.85, dashArray: "8 8" }).addTo(map);
       if (latlngs.length) map.fitBounds(L.latLngBounds(latlngs), { padding: [30, 30], maxZoom: 14 });
     })();
