@@ -41,6 +41,19 @@ const empty: GuideDraft = {
 };
 export function GuidesAdmin({ newGuideId }: { newGuideId?: string }) {
   const editorRef = useRef<HTMLElement>(null);
+  const invitationRef = useRef<HTMLElement>(null);
+  const [invitation, setInvitation] = useState<{
+    url: string;
+    email: string;
+  } | null>(null);
+  const invitationUrl = invitation?.url;
+  useEffect(() => {
+    if (invitationUrl)
+      invitationRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+  }, [invitationUrl]);
   const s = useResource<GuidesAdminView>("admin/guides"),
     [edit, setEdit] = useState<GuideDraft | null>(
       newGuideId ? { ...empty, id: newGuideId } : null,
@@ -199,11 +212,19 @@ export function GuidesAdmin({ newGuideId }: { newGuideId?: string }) {
                           </Button>
                           <Button
                             busy={s.busy}
-                            onClick={() =>
-                              void s.run({ action: "invite", id: g.id })
-                            }
+                            onClick={async () => {
+                              const result = await s.run({
+                                action: "invite",
+                                id: g.id,
+                              });
+                              if (typeof result?.url === "string")
+                                setInvitation({
+                                  url: result.url,
+                                  email: g.data.email,
+                                });
+                            }}
                           >
-                            Invite by email
+                            Create invitation link
                           </Button>
                           <Button
                             busy={s.busy}
@@ -235,6 +256,42 @@ export function GuidesAdmin({ newGuideId }: { newGuideId?: string }) {
           )}
         </section>
       </div>
+      {invitation && (
+        <section className="platform-card platform-detail" ref={invitationRef}>
+          <h2>Private guide invitation</h2>
+          <p>
+            Send this link only to {invitation.email}. It expires in 14 days.
+            The guide must sign in with this verified email and accept the guide
+            terms. No email API is required to share it yourself.
+          </p>
+          <Field label="Private invitation link">
+            <input
+              value={invitation.url}
+              readOnly
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </Field>
+          <div className="platform-actions">
+            <Button
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(invitation.url);
+                  s.setMessage(
+                    "Invitation link copied. Share it only with the invited guide.",
+                  );
+                } catch {
+                  s.setMessage(
+                    "Select the invitation field and copy it manually.",
+                  );
+                }
+              }}
+            >
+              Copy invitation link
+            </Button>
+            <Button onClick={() => setInvitation(null)}>Hide invitation</Button>
+          </div>
+        </section>
+      )}
       {edit && (
         <section
           ref={editorRef}

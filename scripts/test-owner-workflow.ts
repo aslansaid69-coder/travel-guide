@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { inviteGuide } from "../lib/platform/guides";
+import { hash } from "../lib/hub/security";
 import { database } from "../lib/db";
 import { manualPlace } from "../lib/places/manual";
 import { insertPlace, updatePlace } from "../lib/places/store";
@@ -121,6 +123,19 @@ try {
   pass(
     "guide knowledge has current published rates without private contact data",
   );
+  const invite = await inviteGuide(guideId, owner.id);
+  assert.equal(invite.delivery, "manual-link");
+  const invitationKey = new URLSearchParams(
+    new URL(invite.url).hash.slice(1),
+  ).get("invite");
+  assert(invitationKey);
+  const invited = (
+    await sql`SELECT email FROM guide_invites WHERE token_hash=${hash(invitationKey)}`
+  )[0];
+  assert.equal(invited.email, "private-guide@example.test");
+  pass(
+    "guide invitation works without an email API and stays bound to the invited email",
+  );
   await sql`INSERT INTO tour_bookings(id,user_id,email,place_ids,adults,start_date,end_date,days,estimate,estimate_min_minor,estimate_max_minor,amount_due_minor) VALUES(${tourId},${client.id},${client.email},'["panfilov"]',2,'2027-01-10','2027-01-10',1,'{}',0,10000,3000)`;
   await assert.rejects(conversationAccess(tourId, null), /Sign in/);
   await assert.rejects(conversationAccess(tourId, outsider), /not found/);
@@ -222,6 +237,8 @@ try {
   );
 } finally {
   await sql`DELETE FROM tour_bookings WHERE id=${tourId}`;
+  await sql`DELETE FROM hub_notifications WHERE id IN (SELECT 'guide-invite:'||token_hash FROM guide_invites WHERE guide_id=${guideId})`;
+  await sql`DELETE FROM guide_invites WHERE guide_id=${guideId}`;
   await sql`DELETE FROM guides WHERE id=${guideId}`;
   await sql`DELETE FROM offline_payment_details WHERE receipt_id IN (SELECT id FROM platform_cash WHERE request_id=${requestId})`;
   await sql`DELETE FROM platform_documents WHERE request_id=${requestId}`;

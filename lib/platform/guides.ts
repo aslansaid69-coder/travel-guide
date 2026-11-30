@@ -75,14 +75,22 @@ export async function inviteGuide(id: string, actor: string) {
   const g = guideSchema.parse(r.data),
     key = token();
   await sql`INSERT INTO guide_invites(token_hash,guide_id,email) VALUES(${hash(key)},${id},${g.email})`;
-  await notify(
-    `guide-invite:${hash(key)}`,
-    g.email,
-    "Your Almaty guide invitation",
-    `Hello ${g.name},\nSign in with this email, verify it, then open this private invitation (valid 14 days):\n${siteUrl}/guide#invite=${key}\nReview the guide terms before accepting. Your access is limited to your assigned tours.`,
+  const url = `${siteUrl}/guide#invite=${key}`;
+  const emailReady = !!(
+    process.env.RESEND_API_KEY &&
+    (process.env.CONTACT_FROM || process.env.ALERT_FROM)
   );
+  if (emailReady)
+    await notify(
+      `guide-invite:${hash(key)}`,
+      g.email,
+      "Your Almaty guide invitation",
+      `Hello ${g.name},\nSign in with this email, verify it, then open this private invitation (valid 14 days):\n${url}\nReview the guide terms before accepting. Your access is limited to your assigned tours.`,
+    );
   await audit(actor, "guide.invite", id);
-  return { ok: true, delivery: "queued" };
+  // Returned only by the staff-authorized, uncached guide administration route.
+  // The link still requires the invited email's verified session and guide terms.
+  return { ok: true, delivery: emailReady ? "queued" : "manual-link", url };
 }
 export async function claimGuide(key: string, acceptTerms: boolean) {
   const user = await clientSession();
@@ -126,7 +134,10 @@ export async function candidates(requestId: string) {
             (g.rateType === "hour"
               ? w.hours
               : g.rateType === "day"
-                ? Math.max(1, (r.plan as Plan).days.filter((d) => d.stops.length).length)
+                ? Math.max(
+                    1,
+                    (r.plan as Plan).days.filter((d) => d.stops.length).length,
+                  )
                 : 1),
         ),
         rating: row.rating ? Number(row.rating) : null,
