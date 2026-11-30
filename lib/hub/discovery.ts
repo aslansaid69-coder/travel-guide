@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { fetchJson, guessCategory } from "@/lib/places/http";
+import { km, centre } from "./core";
 import { XMLParser } from "fast-xml-parser";
 import { database } from "@/lib/db";
 import { boundedBody } from "@/lib/updates/body";
@@ -24,7 +27,7 @@ export async function overpass(query: string) {
           "User-Agent":
             "AlmatyTravelGuide/1.0 (+https://almaty-travel-guide.vercel.app)",
         },
-        signal: AbortSignal.timeout(13000),
+        signal: AbortSignal.timeout(6000),
         cache: "no-store",
         redirect: "error",
       });
@@ -32,12 +35,12 @@ export async function overpass(query: string) {
       const parsed = JSON.parse(await boundedBody(response, 1800000));
       if (Array.isArray(parsed.elements)) return parsed;
     } catch {
-      /* Try one independent public instance; keep last-good data if both fail. */
+      /* Try the next independent public instance; keep last-good data if both fail. */
     }
   }
   throw new Error("Source OSM discovery is temporarily unavailable.");
 }
-export async function discoverOSM() {
+async function discoverOpenStreetMap() {
   const conf = await settings();
   if (!conf.discoveryEnabled) return { items: [], disabled: true };
   const query =
@@ -106,6 +109,102 @@ export async function discoverOSM() {
     ),
   );
   return { count: items.length, items };
+}
+/** Independent free fallback: geographic Wikipedia titles/coordinates only.
+ * Drafts need owner review; existing/edited places are never replaced. */
+export async function discoverOSM() {
+  if (!(await settings()).discoveryEnabled)
+    return { items: [], disabled: true, provider: "disabled" };
+  try {
+    return { ...(await discoverOpenStreetMap()), provider: "OpenStreetMap" };
+  } catch {
+    const url = new URL("https://en.wikipedia.org/w/api.php");
+    for (const [key, value] of Object.entries({
+      action: "query",
+      format: "json",
+      list: "geosearch",
+      gscoord: "43.2389|76.8897",
+      gsradius: "4500",
+      gslimit: "30",
+    }))
+      url.searchParams.set(key, value);
+    const raw = await fetchJson<unknown>(url, {
+      label: "Wikipedia discovery",
+      maxBytes: 300000,
+      signal: AbortSignal.timeout(8000),
+    });
+    const parsed = z
+      .object({
+        query: z.object({
+          geosearch: z
+            .array(
+              z.object({
+                pageid: z.number().int().positive(),
+                title: z.string().min(1).max(180),
+                lat: z.number().min(-90).max(90),
+                lon: z.number().min(-180).max(180),
+              }),
+            )
+            .max(50),
+        }),
+      })
+      .parse(raw);
+    const known =
+      await database()`SELECT id,data->>'name' AS name,(data->>'lat')::float AS lat,(data->>'lng')::float AS lng FROM hub_catalog LIMIT 2000`;
+    const items = parsed.query.geosearch
+      .filter(
+        (p) =>
+          !/^Almaty$|timeline|history of|region/i.test(p.title) &&
+          km(centre, { lat: p.lat, lng: p.lon }) <= 4.6,
+      )
+      .flatMap((p) => {
+        const id = `wiki-${p.pageid}`;
+        if (
+          known.some(
+            (k) =>
+              k.id !== id &&
+              (String(k.name).toLowerCase() === p.title.toLowerCase() ||
+                km(
+                  { lat: Number(k.lat), lng: Number(k.lng) },
+                  { lat: p.lat, lng: p.lon },
+                ) < 0.1),
+          )
+        )
+          return [];
+        const item = itemSchema.safeParse({
+          id,
+          name: p.title,
+          category: guessCategory(p.title),
+          lat: p.lat,
+          lng: p.lon,
+          status: "pending",
+          description:
+            "A nearby place indexed by Wikipedia. Visitor access, category, hours and prices need owner review.",
+          source: "Wikipedia contributors · CC BY-SA 4.0",
+          sourceUrl: `https://en.wikipedia.org/?curid=${p.pageid}`,
+          verifiedAt: new Date().toISOString(),
+        });
+        return item.success ? [item.data] : [];
+      });
+    if (!items.length && !parsed.query.geosearch.length)
+      throw new Error(
+        "Source Wikipedia returned no geographic places; previous discovery retained.",
+      );
+    if (items.length)
+      await database().transaction(
+        items.map(
+          (i) =>
+            database()`INSERT INTO hub_catalog(id,data,status) VALUES(${i.id},${JSON.stringify(i)}::jsonb,'pending') ON CONFLICT(id) DO UPDATE SET data=CASE WHEN hub_catalog.status='pending' AND hub_catalog.owner_edited=false THEN EXCLUDED.data ELSE hub_catalog.data END,updated_at=CASE WHEN hub_catalog.status='pending' AND hub_catalog.owner_edited=false THEN now() ELSE hub_catalog.updated_at END`,
+        ),
+      );
+    return {
+      items,
+      count: items.length,
+      provider: "Wikipedia",
+      warning:
+        "OSM unavailable; independent geographic Wikipedia drafts used within 4.5 km. Nothing auto-published.",
+    };
+  }
 }
 export async function exchangeRates(): Promise<Rates> {
   const r = await fetch("https://nationalbank.kz/rss/rates_all.xml", {

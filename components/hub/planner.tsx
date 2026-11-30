@@ -171,7 +171,13 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
           const draft = JSON.parse(value);
           if (planSchema.safeParse(draft.plan).success) {
             setPlan(draft.plan);
-            setWizard(false);
+            setWizard(
+              typeof draft.wizard === "boolean"
+                ? draft.wizard
+                : !planSchema
+                    .parse(draft.plan)
+                    .days.some((d) => d.stops.length > 0),
+            );
             if (draft.saved) {
               setSaved(draft.saved);
               setCanEdit(true);
@@ -263,8 +269,11 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
   }, [ready, id, items]);
   useEffect(() => {
     if (ready && canEdit)
-      localStorage.setItem("almaty-draft", JSON.stringify({ plan, saved }));
-  }, [plan, saved, ready, canEdit]);
+      localStorage.setItem(
+        "almaty-draft",
+        JSON.stringify({ plan, saved, wizard }),
+      );
+  }, [plan, saved, ready, canEdit, wizard]);
   useEffect(() => {
     if (intent)
       formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

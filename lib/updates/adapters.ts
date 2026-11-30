@@ -207,7 +207,7 @@ export function adapters(): Adapter[] {
     {
       key: "places.discovery",
       kind: "places",
-      label: "Nearby discovery · OpenStreetMap",
+      label: "Nearby discovery · OpenStreetMap / Wikipedia",
       load: async () => {
         if (!(await settings()).discoveryEnabled)
           return {
@@ -215,10 +215,13 @@ export function adapters(): Adapter[] {
             reason: "Discovery is disabled by the owner.",
             requests: 0,
           };
+        const discovered = await discoverOSM();
         return success(
-          { ...(await discoverOSM()), provider: "OpenStreetMap" },
-          "OSM candidates refreshed for owner review; existing approvals retained.",
-          1,
+          discovered,
+          discovered.provider === "Wikipedia"
+            ? "OSM unavailable; independent Wikipedia drafts refreshed for owner review. Existing approvals retained."
+            : "OSM candidates refreshed for owner review; existing approvals retained.",
+          discovered.provider === "Wikipedia" ? 4 : 1,
         );
       },
     },
