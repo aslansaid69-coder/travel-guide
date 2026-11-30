@@ -24,7 +24,13 @@ export type EstimatePlace = {
 };
 export type EstimateGuide =
   | { kind: "selected"; id: string; name: string; dayRateMinor: number }
-  | { kind: "market"; minDayMinor: number; maxDayMinor: number; averageDayMinor: number; count: number };
+  | {
+      kind: "market";
+      minDayMinor: number;
+      maxDayMinor: number;
+      averageDayMinor: number;
+      count: number;
+    };
 export type EstimateInput = {
   places: EstimatePlace[];
   adults: number;
@@ -61,11 +67,16 @@ export type Estimate = {
 };
 
 const R = 6371;
-export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+export function haversineKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+) {
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
   const dLng = rad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
@@ -87,10 +98,14 @@ export const DISCLAIMER =
 
 export class EstimateError extends Error {}
 
-export function estimateTour(input: EstimateInput, s: PricingSettings): Estimate {
+export function estimateTour(
+  input: EstimateInput,
+  s: PricingSettings,
+): Estimate {
   const { places } = input;
   if (!places.length) throw new EstimateError("Choose at least one place.");
-  if (places.length > s.maxPlaces) throw new EstimateError(`Choose at most ${s.maxPlaces} places.`);
+  if (places.length > s.maxPlaces)
+    throw new EstimateError(`Choose at most ${s.maxPlaces} places.`);
   if (new Set(places.map((p) => p.id)).size !== places.length)
     throw new EstimateError("Each place can be added only once.");
   const adults = Math.trunc(input.adults);
@@ -100,11 +115,20 @@ export function estimateTour(input: EstimateInput, s: PricingSettings): Estimate
   const people = adults + children;
 
   const start = { lat: s.startLat, lng: s.startLng };
-  const legs = input.legs?.length === places.length + 1 ? input.legs : straightLineLegs(start, places, s);
+  const legs =
+    input.legs?.length === places.length + 1
+      ? input.legs
+      : straightLineLegs(start, places, s);
   const distanceKm = legs.reduce((a, l) => a + l.km, 0);
   const driveMinutes = legs.reduce((a, l) => a + l.minutes, 0);
-  const visitMinutes = places.reduce((a, p) => a + Math.max(0, p.durationMin), 0);
-  const days = Math.max(1, Math.ceil((driveMinutes + visitMinutes) / (s.hoursPerDay * 60)));
+  const visitMinutes = places.reduce(
+    (a, p) => a + Math.max(0, p.durationMin),
+    0,
+  );
+  const days = Math.max(
+    1,
+    Math.ceil((driveMinutes + visitMinutes) / (s.hoursPerDay * 60)),
+  );
   const names = ["Start", ...places.map((p) => p.name), "Start"];
   const route = legs.map((l, i) => ({
     from: i === 0 ? s.startLabel : names[i],
@@ -133,16 +157,25 @@ export function estimateTour(input: EstimateInput, s: PricingSettings): Estimate
       continue;
     }
     const child = (adultPrice: number) =>
-      p.ticket?.childMinor ?? Math.round((adultPrice * s.childTicketPercent) / 100);
-    ticketMin += p.ticket.minMinor * adults + child(p.ticket.minMinor) * children;
-    ticketMax += p.ticket.maxMinor * adults + child(p.ticket.maxMinor) * children;
+      p.ticket?.childMinor ??
+      Math.round((adultPrice * s.childTicketPercent) / 100);
+    ticketMin +=
+      p.ticket.minMinor * adults + child(p.ticket.minMinor) * children;
+    ticketMax +=
+      p.ticket.maxMinor * adults + child(p.ticket.maxMinor) * children;
   }
 
   // 2. Transport: distance × tariff per vehicle, at least the daily minimum; buffer for the upper bound.
   const vehicles = Math.ceil(people / s.vehicleCapacity);
-  const transportBase = Math.max(distanceKm * s.transportPerKmMinor, s.transportMinPerDayMinor * days) * vehicles;
+  const transportBase =
+    Math.max(
+      distanceKm * s.transportPerKmMinor,
+      s.transportMinPerDayMinor * days,
+    ) * vehicles;
   const transportMin = Math.round(transportBase);
-  const transportMax = Math.round(transportBase * (1 + s.transportBufferPercent / 100));
+  const transportMax = Math.round(
+    transportBase * (1 + s.transportBufferPercent / 100),
+  );
 
   // 3. Guide: chosen guide's day rate, otherwise the range of active guides (or the fallback rate).
   let guideMin: number;
@@ -157,16 +190,22 @@ export function estimateTour(input: EstimateInput, s: PricingSettings): Estimate
     guideDetail = `${days} day${days > 1 ? "s" : ""} × day rate of available guides (average ${Math.round(input.guide.averageDayMinor / 100).toLocaleString("ru-RU")} ${s.currency})`;
   } else {
     guideMin = guideMax = s.fallbackGuideDayMinor * days;
-    guideDetail = `${days} day${days > 1 ? "s" : ""} × typical guide day rate`;
+    guideDetail = `${days} day${days > 1 ? "s" : ""} × planning guide allowance (not a published guide rate)`;
   }
 
   // 4. Service commission on everything above.
-  const subtotal = { min: ticketMin + transportMin + guideMin, max: ticketMax + transportMax + guideMax };
+  const subtotal = {
+    min: ticketMin + transportMin + guideMin,
+    max: ticketMax + transportMax + guideMax,
+  };
   const commission = {
     min: Math.round((subtotal.min * s.commissionPercent) / 100),
     max: Math.round((subtotal.max * s.commissionPercent) / 100),
   };
-  const total = { min: subtotal.min + commission.min, max: subtotal.max + commission.max };
+  const total = {
+    min: subtotal.min + commission.min,
+    max: subtotal.max + commission.max,
+  };
 
   const lines: EstimateLine[] = [
     {
@@ -184,10 +223,18 @@ export function estimateTour(input: EstimateInput, s: PricingSettings): Estimate
       min: transportMin,
       max: transportMax,
       detail: `${Math.round(distanceKm)} km × tariff × ${vehicles} vehicle${vehicles > 1 ? "s" : ""}${
-        transportBase > distanceKm * s.transportPerKmMinor * vehicles ? " (daily minimum)" : ""
+        transportBase > distanceKm * s.transportPerKmMinor * vehicles
+          ? " (daily minimum)"
+          : ""
       }`,
     },
-    { key: "guide", label: "Guide", min: guideMin, max: guideMax, detail: guideDetail },
+    {
+      key: "guide",
+      label: "Guide",
+      min: guideMin,
+      max: guideMax,
+      detail: guideDetail,
+    },
     {
       key: "commission",
       label: "Service fee",

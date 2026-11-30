@@ -1,3 +1,5 @@
+> Historical stage-2 notes. Since 30 November, scheduled weather uses free MET Norway and events use a bounded public factual index. See [current free-service setup](SETUP-FREE.md).
+
 # Stage 2 — weather and durable updates
 
 This records the stage-2 delivery. Stages 3–8 were subsequently implemented together; use [Travel hub setup](TRAVEL-HUB-SETUP.md) for the current catalog, menus, itinerary, booking, staff and integration configuration.

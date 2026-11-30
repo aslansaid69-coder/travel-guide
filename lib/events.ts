@@ -8,7 +8,10 @@ export async function getEvents() {
     .map(normalizeEvent)
     .filter((e): e is TravelEvent => !!e);
   try {
-    const snapshot = await readSnapshot<TravelEvent[]>("events.curated");
+    const [snapshot, automatic] = await Promise.all([
+      readSnapshot<TravelEvent[]>("events.curated"),
+      readSnapshot<TravelEvent[]>("events.public.sxodim"),
+    ]);
     const sql = database();
     const approved =
       await sql`SELECT COALESCE(published_data,data) AS data FROM content_candidates WHERE kind='events' AND (status='approved' OR published_data IS NOT NULL) ORDER BY updated_at DESC LIMIT 500`;
@@ -16,11 +19,15 @@ export async function getEvents() {
       .map((r) => normalizeEvent(r.data))
       .filter((e): e is TravelEvent => !!e);
     return {
-      events: visibleEvents([...records, ...(snapshot?.data || fallback)]),
-      fetchedAt: snapshot?.lastSuccess || null,
+      events: visibleEvents([
+        ...records,
+        ...(automatic?.data || []),
+        ...(snapshot?.data || fallback),
+      ]).slice(0, 24),
+      fetchedAt: automatic?.lastSuccess || snapshot?.lastSuccess || null,
       warnings:
-        snapshot?.status === "failed"
-          ? ["Curated source unavailable; retained approved snapshot."]
+        automatic?.status === "failed" || snapshot?.status === "failed"
+          ? ["Event source unavailable; retained last dated listings."]
           : [],
     };
   } catch {

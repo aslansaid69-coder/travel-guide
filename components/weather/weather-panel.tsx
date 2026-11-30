@@ -53,7 +53,7 @@ export function WeatherPanel() {
   const { lang } = useLanguage();
   const [view, setView] = useState<WeatherView | null>(null),
     [loaded, setLoaded] = useState(false),
-    [nowSeconds] = useState(() => Date.now() / 1000);
+    [nowSeconds, setNowSeconds] = useState(() => Date.now() / 1000);
   useEffect(() => {
     let disposed = false;
     async function refresh() {
@@ -72,10 +72,15 @@ export function WeatherPanel() {
       }
     }
     void refresh();
+    const clockTimer = setInterval(
+      () => setNowSeconds(Date.now() / 1000),
+      60000,
+    );
     const timer = setInterval(refresh, 15 * 60 * 1000);
     return () => {
       disposed = true;
       clearInterval(timer);
+      clearInterval(clockTimer);
     };
   }, []);
   const weather = view?.weather,
@@ -124,7 +129,7 @@ export function WeatherPanel() {
             <Icon code={weather.current.code} size={48} />
           </div>
           <p className="weather-observed">
-            Conditions as of {clock(weather.current.time)} · Almaty city centre
+            Forecast for {clock(weather.current.time)} · Almaty city centre
           </p>
           <div className="weather-metrics">
             <span>
@@ -141,8 +146,18 @@ export function WeatherPanel() {
             </span>
           </div>
           <div className="weather-small-metrics">
-            <span>Rain chance {Math.round(weather.current.rainChance)}%</span>
-            <span>UV {weather.current.uv.toFixed(1)}</span>
+            <span>
+              Rain chance{" "}
+              {weather.current.rainChance === null
+                ? "not supplied"
+                : `${Math.round(weather.current.rainChance)}%`}
+            </span>
+            <span>
+              UV{" "}
+              {weather.current.uv === null
+                ? "not supplied"
+                : weather.current.uv.toFixed(1)}
+            </span>
           </div>
           {advice?.cautions.length ? (
             <div className="weather-cautions">
@@ -177,13 +192,18 @@ export function WeatherPanel() {
                   </span>
                   <Icon code={d.code} size={17} />
                   <span className="weather-day-rain">
-                    {Math.round(d.rainChance)}%
+                    {d.rainChance === null
+                      ? `≈${d.precipitation.toFixed(1)} mm`
+                      : `${Math.round(d.rainChance)}%`}
                   </span>
                   <span>
                     {Math.round(d.min)}° <strong>{Math.round(d.max)}°</strong>
                   </span>
                   <span className="sr-only">
-                    {condition(d.code)}, rain chance {d.rainChance} percent
+                    {condition(d.code)}
+                    {d.rainChance === null
+                      ? `, approximately ${d.precipitation.toFixed(1)} millimetres precipitation`
+                      : `, rain chance ${d.rainChance} percent`}
                   </span>
                 </div>
               ))
@@ -232,6 +252,9 @@ export function WeatherPanel() {
               <p>{t(advice.outdoorHint)}</p>
             </div>
           )}
+          {weather.forecastNote && (
+            <p className="weather-credit">{weather.forecastNote}</p>
+          )}
           <p className="weather-credit">
             {view?.lastUpdated && (
               <>
@@ -245,7 +268,7 @@ export function WeatherPanel() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open-Meteo
+              {weather.provider}
               <ArrowUpRight size={11} />
             </a>
             . Mountains can be colder, windier, and less predictable.

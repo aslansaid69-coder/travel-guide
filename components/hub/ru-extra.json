@@ -58,5 +58,11 @@
   "Prepare a draft in your own email app.": "Подготовьте черновик в своём почтовом приложении.",
   "Prepare email": "Подготовить письмо",
   "Your draft is ready. Open it in your email app, review it, and send when you’re ready.": "Черновик готов. Откройте его в своём почтовом приложении, проверьте и отправьте.",
-  "Please check your name, email, and message.": "Проверьте имя, адрес почты и сообщение."
+  "Please check your name, email, and message.": "Проверьте имя, адрес почты и сообщение.",
+  "No places match these filters.": "Нет мест с такими фильтрами.",
+  "Clear filters": "Сбросить фильтры",
+  "Loading places…": "Загружаем места…",
+  "Try again": "Попробовать снова",
+  "Show more events": "Ещё события",
+  "Show fewer events": "Свернуть события"
 }

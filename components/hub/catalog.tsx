@@ -8,7 +8,12 @@ import { useT, useLanguage } from "./language";
 import { api } from "./shared";
 
 type EvidenceRecord = {
-  evidence?: { url?: string; source?: string; licence?: string; checkedAt?: string };
+  evidence?: {
+    url?: string;
+    source?: string;
+    licence?: string;
+    checkedAt?: string;
+  };
 };
 const evidenceOf = (item: CatalogItem, key: string) =>
   item.researchEvidence?.[key] as EvidenceRecord | undefined;
@@ -90,8 +95,8 @@ export function CatalogCard({
           {p?.type === "free"
             ? t("Free entry")
             : p
-            ? `${money(p.min, p.currency)}${p.max !== p.min ? ` – ${money(p.max, p.currency)}` : ""} · ${t(p.source === "owner-confirmed" ? "Confirmed price" : "Estimate")}`
-            : t("Price to confirm")}
+              ? `${money(p.min, p.currency)}${p.max !== p.min ? ` – ${money(p.max, p.currency)}` : ""} · ${t(p.source === "owner-confirmed" ? "Confirmed price" : "Estimate")}`
+              : t("Price to confirm")}
         </p>
         <div className="hub-inline-actions">
           <a href={maps(item)} target="_blank" rel="noopener noreferrer">
@@ -146,23 +151,19 @@ export function CatalogCard({
           )}
           {item.verifiedAt && ` · ${item.verifiedAt.slice(0, 10)}`}
         </p>
-        {lang === "ru" &&
-          evidenceOf(item, "descriptionRu")?.evidence?.url && (
-            <p className="hub-caption">
-              <a
-                href={
-                  evidenceOf(item, "descriptionRu")?.evidence?.url
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                Источник русского текста ·{" "}
-                {evidenceOf(item, "descriptionRu")?.evidence?.source}{" "}
-                ·{" "}
-                {evidenceOf(item, "descriptionRu")?.evidence?.licence}
-              </a>
-            </p>
-          )}
+        {lang === "ru" && evidenceOf(item, "descriptionRu")?.evidence?.url && (
+          <p className="hub-caption">
+            <a
+              href={evidenceOf(item, "descriptionRu")?.evidence?.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Источник русского текста ·{" "}
+              {evidenceOf(item, "descriptionRu")?.evidence?.source} ·{" "}
+              {evidenceOf(item, "descriptionRu")?.evidence?.licence}
+            </a>
+          </p>
+        )}
         {item.imageCredit && (
           <p className="hub-caption">
             Photo: {item.imageCredit.author} ·{" "}
@@ -193,10 +194,7 @@ export function CatalogCard({
               Price source ↗
             </a>{" "}
             · checked{" "}
-            {evidenceOf(item, "price")?.evidence?.checkedAt?.slice(
-              0,
-              10,
-            )}
+            {evidenceOf(item, "price")?.evidence?.checkedAt?.slice(0, 10)}
           </p>
         )}
         {onAdd ? (
@@ -206,11 +204,17 @@ export function CatalogCard({
           </button>
         ) : (
           <>
-            <a className="button button-accent" href={`/build?add=${encodeURIComponent(item.id)}`}>
+            <a
+              className="button button-accent"
+              href={`/build?add=${encodeURIComponent(item.id)}`}
+            >
               {t("Add to tour")}
               <Plus size={15} />
             </a>
-            <a className="button button-outline" href={`/places/${encodeURIComponent(item.slug || item.id)}`}>
+            <a
+              className="button button-outline"
+              href={`/places/${encodeURIComponent(item.slug || item.id)}`}
+            >
               {t("Details & reviews")}
             </a>
           </>
@@ -223,17 +227,22 @@ export function Catalog({
   initialItems,
   onAdd,
   compact = false,
+  loading = false,
 }: {
   initialItems?: CatalogItem[];
   onAdd?: (i: CatalogItem) => void;
   compact?: boolean;
+  loading?: boolean;
 }) {
-  const [items, setItems] = useState(initialItems || []),
+  const [loadedItems, setItems] = useState<CatalogItem[]>([]),
     [category, setCategory] = useState("all"),
     [query, setQuery] = useState(""),
     [view, setView] = useState("list"),
     [message, setMessage] = useState("");
   const t = useT();
+  // In the planner, props arrive after the catalog API resolves. Derive from
+  // those props instead of freezing the empty mount-time array in state.
+  const items = initialItems ?? loadedItems;
   useEffect(() => {
     if (!initialItems)
       void api("catalog")
@@ -290,6 +299,33 @@ export function Catalog({
       <p role="status" className="hub-caption">
         {message || `${shown.length} places`}
       </p>
+      {!items.length && !loading && (
+        <p role="status">
+          {t("No published places are available right now.")}{" "}
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => window.location.reload()}
+          >
+            {t("Reload catalog")}
+          </button>
+        </p>
+      )}
+      {!shown.length && items.length > 0 && (
+        <p>
+          {t("No places match these filters.")}{" "}
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => {
+              setQuery("");
+              setCategory("all");
+            }}
+          >
+            {t("Clear filters")}
+          </button>
+        </p>
+      )}
       {view === "map" ? (
         <TravelMap items={shown} onSelect={onAdd} />
       ) : (

@@ -44,7 +44,7 @@ export function maps(item: CatalogItem, directions = false) {
     api: "1",
     ...(directions
       ? {
-          destination: item.name,
+          destination: `${item.lat},${item.lng}`,
           ...(item.googlePlaceId
             ? { destination_place_id: item.googlePlaceId }
             : {}),
@@ -242,7 +242,8 @@ export function conflicts(
   weather?: {
     daily: {
       date: string;
-      rainChance: number;
+      rainChance: number | null;
+      precipitation?: number;
       code: number;
       max: number;
       min: number;
@@ -311,7 +312,8 @@ export function conflicts(
       if (
         item.outdoor &&
         forecast &&
-        (forecast.rainChance >= 65 ||
+        ((forecast.rainChance ?? 0) >= 65 ||
+          (forecast.precipitation ?? 0) >= 5 ||
           forecast.code >= 95 ||
           forecast.max >= 35 ||
           forecast.min <= -15)
@@ -339,7 +341,8 @@ export function generatePlan(
         forecast = weather?.daily.find((d) => d.date === date),
         bad =
           !!forecast &&
-          (forecast.rainChance >= 65 ||
+          ((forecast.rainChance ?? 0) >= 65 ||
+            (forecast.precipitation ?? 0) >= 5 ||
             forecast.code >= 95 ||
             forecast.max >= 35 ||
             forecast.min <= -15);

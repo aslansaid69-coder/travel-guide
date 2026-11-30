@@ -10,7 +10,9 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
   const t = useT();
   const { lang } = useLanguage();
   const [events, setEvents] = useState(initialEvents),
-    [filter, setFilter] = useState("All events");
+    [filter, setFilter] = useState("All events"),
+    [expanded, setExpanded] = useState(false),
+    [now, setNow] = useState(() => new Date());
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [retained, setRetained] = useState(false);
   useEffect(() => {
@@ -30,13 +32,20 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
       }
     };
     void refresh();
-    const timer = setInterval(refresh, 60 * 60 * 1000);
+    const clockTimer = setInterval(() => setNow(new Date()), 60000);
+    const timer = setInterval(
+      () => {
+        void refresh();
+      },
+      15 * 60 * 1000,
+    );
     return () => {
       disposed = true;
       clearInterval(timer);
+      clearInterval(clockTimer);
     };
   }, []);
-  const current = visibleEvents(events),
+  const current = visibleEvents(events, now),
     filtered = current.filter(
       (e) => filter === "All events" || e.category === filter,
     );
@@ -54,13 +63,19 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
             </h2>
           </div>
           <span className="section-note">
-            <CalendarDays size={15} /> Last 30 days & coming up
+            <CalendarDays size={15} />{" "}
+            <T
+              ru="Ближайшие и текущие события"
+              kk="Алдағы және өтіп жатқан оқиғалар"
+            >
+              Upcoming & happening now
+            </T>
           </span>
         </div>
         <p className="source-updated">
           {lastUpdated
-            ? `Approved listings refreshed ${new Intl.DateTimeFormat(lang === "ru" ? "ru" : "en-GB", { timeZone: "Asia/Almaty", dateStyle: "medium", timeStyle: "short" }).format(new Date(lastUpdated))} · Almaty time`
-            : "Showing verified, owner-approved listings."}
+            ? `Listings checked ${new Intl.DateTimeFormat(lang === "ru" ? "ru" : "en-GB", { timeZone: "Asia/Almaty", dateStyle: "medium", timeStyle: "short" }).format(new Date(lastUpdated))} · Almaty time`
+            : "Showing dated listings with original source links."}
           {retained && " · Last available data retained."}
         </p>
         <div className="events-toolbar">
@@ -68,7 +83,10 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
             The music, the meet-ups, the moments that make a city.
           </p>
           <div className="filter-group" role="group" aria-label="Filter events">
-            {["All events", "Music", "Outdoors"].map((f) => (
+            {[
+              "All events",
+              ...new Set(current.map((event) => event.category)),
+            ].map((f) => (
               <button
                 key={t(f)}
                 aria-pressed={filter === f}
@@ -80,7 +98,7 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
           </div>
         </div>
         <div className="event-grid">
-          {filtered.map((e) => {
+          {filtered.slice(0, expanded ? filtered.length : 6).map((e) => {
             const date = new Date(
               e.startDate.length === 10
                 ? e.startDate + "T12:00:00+05:00"
@@ -155,6 +173,18 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
             );
           })}
         </div>
+        {filtered.length > 6 && (
+          <p>
+            <button
+              className="button button-outline"
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? t("Show fewer events") : t("Show more events")}
+            </button>
+          </p>
+        )}
         {filtered.length === 0 && (
           <div className="empty-state">
             <CalendarDays />
@@ -164,7 +194,7 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
               {filter === "All events"
                 ? "events"
                 : filter.toLowerCase() + " events"}{" "}
-              in this date window. Explore the local calendars below.
+              upcoming right now. Explore the local calendars below.
             </p>
           </div>
         )}

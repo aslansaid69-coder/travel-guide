@@ -3197,20 +3197,22 @@ textarea:focus-visible {
     min-height: 80px;
     padding: 16px 6%;
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
   }
   .hub-header .brand {
-    transform: scale(0.85);
-    transform-origin: left top;
+    transform: none;
   }
   .hub-header nav {
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 10px 14px;
-    font-size: 10px;
-    max-width: 220px;
+    justify-content: flex-start;
+    gap: 8px 12px;
+    font-size: 0.875rem;
+    width: 100%;
+    max-width: none;
   }
-  .hub-header nav a:nth-child(3) {
-    display: none;
+  .hub-header nav a {
+    display: inline-flex;
   }
   .hub-page {
     padding: 42px 6% 65px;

@@ -29,6 +29,8 @@ export async function seedCatalog() {
               ? "viewpoint"
               : "mountains",
       slug: p.id,
+      region: p.id === "charyn" ? "Almaty Region" : "Almaty",
+      city: p.id === "charyn" ? "" : "Almaty",
       status: "approved",
       outdoor: true,
       source: "Owner-approved travel guide",

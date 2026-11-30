@@ -79,7 +79,8 @@ function CameraCard({ camera }: { camera: Camera }) {
       element.removeEventListener("error", error);
     };
   }, [active, failed, camera.type, camera.streamUrl]);
-  const fallback = failed;
+  const unavailable = camera.status !== "online";
+  const fallback = failed || (unavailable && !active);
   return (
     <article className="camera-card">
       <div className="camera-media">
@@ -141,8 +142,8 @@ function CameraCard({ camera }: { camera: Camera }) {
             <Video size={25} />
             <p>
               {failed
-                ? "This feed is taking a break."
-                : "Open the camera source"}
+                ? "This feed is temporarily unavailable."
+                : "The provider is currently unavailable."}
             </p>
             <button
               className="button button-accent"
@@ -151,7 +152,7 @@ function CameraCard({ camera }: { camera: Camera }) {
                 setActive(true);
               }}
             >
-              Retry stream
+              Try connecting
             </button>
           </div>
         )}
@@ -177,6 +178,8 @@ function CameraCard({ camera }: { camera: Camera }) {
         </p>
         <span className="camera-source-credit">
           Source: {camera.sourceName}
+          {camera.lastCheck &&
+            ` · Checked ${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Almaty", dateStyle: "short", timeStyle: "short" }).format(new Date(camera.lastCheck))}`}
         </span>
       </div>
     </article>

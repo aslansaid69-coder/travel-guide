@@ -1,3 +1,7 @@
+# November 30 repair
+
+The itinerary catalog, stale tour-price/route responses and hidden mobile planner link are repaired. Default weather uses free **MET Norway** forecasts (no key). Daily event discovery checks bounded public **Sxodim** date/link metadata; ended events expire automatically in Almaty time. See [free-service setup](docs/SETUP-FREE.md) and [audit and verification](docs/REPAIR-2026-11-30.md). Earlier release notes below are historical.
+
 # November 19 platform extension
 
 Checkout/payment status, independent research and price review, guide profiles/invitations/calendars/matching, private trip chat/gallery/safety, owner payment/refund/transfer tools, assistant, bot hooks, deals/waitlists, loyalty and operations scheduling now extend the existing guide. Start with [Platform setup and practical limits](docs/PLATFORM-SETUP.md) and [UI state audit](docs/UI-STATE-AUDIT.md). Provider keys/eligibility remain required for real payments and message delivery. See the [November 19 release checks](docs/RELEASE-2026-11-19.md) for actual verification; no browser accessibility score is claimed.
@@ -85,7 +89,7 @@ docs/                 Setup, permissions, operations, architecture and release c
 
 The homepage now includes current conditions, seven forecast days, clothing advice, planning cautions and an outdoor window beside the cameras. Durable per-source snapshots retain last-good data during outages. `/admin/updates` shows source/run/alert history and provides Run update now. The daily workflow targets 05:00 Almaty; weather refreshes hourly.
 
-Open-Meteo evaluation mode serves this prototype. Before commercial operation, set WEATHER_MODE=commercial and OPEN_METEO_API_KEY. Owner failure alerts use Resend after two consecutive failed runs; delivery requires RESEND_API_KEY, ALERT_FROM (verified sender) and ALERT_TO. Missing credentials remain explicit in the owner dashboard.
+MET Norway now supplies the scheduled forecast for free with attribution; no weather API key is required. The legacy Open-Meteo adapter remains for compatibility and tests. Owner failure alerts use Resend after two consecutive failed runs; delivery requires RESEND_API_KEY, ALERT_FROM (verified sender) and ALERT_TO. Missing credentials remain explicit in the owner dashboard.
 
 See [full setup, source contracts, budget and testing checklist](docs/STAGE-2-UPDATES.md). Restaurant/menu/pricing refresh requires real partner data or a permitted source; approved owner entries remain available while a feed is unavailable. No external refresh is claimed for an unconfigured source.
 
@@ -135,7 +139,7 @@ Edit `data/events.json` for curated events. Every item needs:
 
 The URL above is an illustrative schema example, not an enabled source. If no time is known, use `YYYY-MM-DD` with `dateOnly: true`; do not invent a start time. Use `endDate` for multi-day events. Valid categories are open-ended; the existing quick filters cover Music and Outdoors, and All events displays every category. Keep English titles, descriptions and venue labels.
 
-The date window uses **Asia/Almaty**, including events ending in the last 30 calendar days, ongoing events, and upcoming events. Expired items are removed from the public response without editing files. Dates are event dates, never a post's publication date. Duplicate IDs are merged, with an authorised feed's update taking precedence.
+The date window uses **Asia/Almaty**, showing ongoing and upcoming events. Ended dates are excluded immediately; date-only events last through their Almaty calendar day. Expired items are removed from the public response without editing files. Dates are event dates, never a post's publication date. Duplicate IDs are merged, with an authorised feed's update taking precedence.
 
 ### Authorised daily feeds
 

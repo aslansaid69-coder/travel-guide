@@ -18,17 +18,15 @@ const source: EventSource = {
   permissionConfirmed: true,
   permissionNote: "Test fixture, explicit owner permission",
 };
-test("30-day window uses Almaty date at UTC midnight boundary and keeps upcoming/ongoing events", () => {
-  const events = [
-    { ...valid, id: "expired", startDate: "2026-10-15" },
-    { ...valid, id: "boundary", startDate: "2026-10-16" },
+test("upcoming view keeps future and ongoing events, excluding ended days", () => {
+  const records = [
+    { ...valid, id: "expired", startDate: "2026-11-14" },
     { ...valid, id: "future", startDate: "2027-01-01" },
     { ...valid, id: "ongoing", startDate: "2026-09-01", endDate: "2026-11-20" },
   ];
-  const result = visibleEvents(events, new Date("2026-11-14T20:00:00Z"));
   assert.deepEqual(
-    result.map((e) => e.id),
-    ["ongoing", "boundary", "future"],
+    visibleEvents(records, new Date("2026-11-14T20:00:00Z")).map((e) => e.id),
+    ["ongoing", "future"],
   );
 });
 test("invalid dates, unsafe source URLs, and reversed dates are rejected", () => {

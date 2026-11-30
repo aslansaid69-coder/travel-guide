@@ -7,6 +7,7 @@ export async function overpass(query: string) {
   const endpoints = process.env.OVERPASS_ENDPOINT
     ? [process.env.OVERPASS_ENDPOINT]
     : [
+        "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
       ];

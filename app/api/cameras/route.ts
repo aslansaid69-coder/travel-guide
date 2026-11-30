@@ -6,8 +6,13 @@ export async function GET() {
     return Response.json(
       {
         cameras: cameras
-          .filter((c) => c.status !== "hidden" && !c.manualHidden && !c.blocked)
-          .map(publicCamera),
+          .filter((c) => !c.manualHidden && !c.blocked)
+          .map((camera) =>
+            publicCamera({
+              ...camera,
+              status: camera.status === "hidden" ? "offline" : camera.status,
+            }),
+          ),
       },
       {
         headers: {

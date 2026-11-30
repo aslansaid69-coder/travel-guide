@@ -25,7 +25,7 @@ import { Contact } from "@/components/contact";
 import { getEvents } from "@/lib/events";
 import { siteUrl } from "@/lib/site";
 import site from "@/data/site.json";
-export const revalidate = 86400;
+export const revalidate = 300;
 export default async function Home() {
   const { events } = await getEvents();
   const operator = await settings().catch(() => null);
@@ -113,7 +113,9 @@ export default async function Home() {
             </p>
             <div className="hero-actions">
               <Link href="/build" className="button button-accent">
-                <T ru="Собрать тур" kk="Тур құрастыру">Build your tour</T>
+                <T ru="Собрать тур" kk="Тур құрастыру">
+                  Build your tour
+                </T>
                 <ArrowUpRight size={19} />
               </Link>
               <a href="#places" className="hero-live-link">

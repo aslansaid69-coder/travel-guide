@@ -9,6 +9,7 @@ import {
   type Plan,
 } from "../lib/hub/types";
 import {
+  maps,
   estimate,
   generatePlan,
   conflicts,
@@ -233,4 +234,11 @@ test("private edit capabilities are hashed and migrations preserve function bodi
   const sql =
     "CREATE FUNCTION f() RETURNS void AS $fn$ BEGIN PERFORM 'a;b'; END; $fn$ LANGUAGE plpgsql; SELECT 'x;z';";
   assert.equal(statements(sql).length, 2);
+});
+
+test("directions use exact coordinates, so a place name cannot route to another city", () => {
+  const url = new URL(
+    maps(item({ name: "Central Park", lat: 43.2594, lng: 76.9538 }), true),
+  );
+  assert.equal(url.searchParams.get("destination"), "43.2594,76.9538");
 });

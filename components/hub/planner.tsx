@@ -84,6 +84,8 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
     [day, setDay] = useState(0),
     [message, setMessage] = useState(""),
     [ready, setReady] = useState(false),
+    [catalogLoading, setCatalogLoading] = useState(true),
+    [catalogError, setCatalogError] = useState(""),
     [pending, setPending] = useState(false),
     [intent, setIntent] = useState(""),
     [requestId, setRequestId] = useState(""),
@@ -108,7 +110,13 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
           setSlots(d.slots);
         }
       })
-      .catch((e) => setMessage(e.message));
+      .catch((e) => {
+        setMessage(e.message);
+        setCatalogError(e.message);
+      })
+      .finally(() => {
+        if (live) setCatalogLoading(false);
+      });
     const availabilityTimer = setInterval(() => {
       if (!document.hidden)
         void api("availability")
@@ -185,8 +193,48 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
     const params = new URLSearchParams(location.search),
       guide = params.get("guide"),
       add = params.get("add");
+    const transferred = (params.get("places") || "")
+      .split(",")
+      .map((id) => items.find((item) => item.id === id))
+      .filter((item): item is CatalogItem => !!item)
+      .slice(0, 12);
+    if (transferred.length) {
+      const date = params.get("date"),
+        adults = Number(params.get("adults")),
+        children = Number(params.get("children"));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- imports the user-selected route from the browser URL after catalog loading
+      setPlan((p) => ({
+        ...p,
+        ...(date &&
+        planSchema.safeParse({ ...blank(), startDate: date }).success
+          ? { startDate: date }
+          : {}),
+        ...(Number.isInteger(adults) &&
+        Number.isInteger(children) &&
+        adults >= 1 &&
+        adults <= 40 &&
+        children >= 0 &&
+        adults + children <= 40
+          ? { adults, children }
+          : {}),
+        days: [
+          {
+            stops: transferred.map((item, i) => ({
+              id: crypto.randomUUID(),
+              itemId: item.id,
+              start: time(540 + i * 150),
+              duration: item.duration,
+              note: "",
+            })),
+          },
+        ],
+      }));
+      setSaved(null);
+      setRequestId("");
+      setRequestData(null);
+      setWizard(false);
+    }
     const item = items.find((i) => i.id === add);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs browser-only state (URL, storage, clock) or an async fetch result after hydration
     if (guide) setPlan((p) => ({ ...p, preferredGuideId: guide }));
     if (item) {
       setPlan((p) => ({
@@ -210,7 +258,8 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
       }));
       setWizard(false);
     }
-    if (guide || add) history.replaceState(null, "", location.pathname);
+    if (guide || add || transferred.length)
+      history.replaceState(null, "", location.pathname);
   }, [ready, id, items]);
   useEffect(() => {
     if (ready && canEdit)
@@ -460,7 +509,7 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
       setPending(false);
     }
   }
-  if (!ready)
+  if (!ready || catalogLoading)
     return (
       <p role="status" className="hub-loading">
         {t("Loading…")}
@@ -937,7 +986,21 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
                 {t("Add to plan")} → {t("Day")} {day + 1}
               </span>
             </div>
-            <Catalog initialItems={items} onAdd={add} compact />
+            {catalogLoading && <p role="status">{t("Loading places…")}</p>}
+            {catalogError && (
+              <p role="alert">
+                {catalogError}{" "}
+                <button type="button" onClick={() => window.location.reload()}>
+                  {t("Try again")}
+                </button>
+              </p>
+            )}
+            <Catalog
+              initialItems={items}
+              onAdd={add}
+              compact
+              loading={catalogLoading}
+            />
           </section>
         </div>
         <aside className="hub-price-panel">

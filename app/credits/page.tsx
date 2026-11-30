@@ -60,12 +60,33 @@ export default function Credits() {
           websites. Provider overlays, continuous availability, and embedding
           permissions remain the operator’s responsibility.
         </p>
+        <h2>Weather</h2>
+        <p>
+          Forecast data from{" "}
+          <a href="https://api.met.no/" target="_blank" rel="noreferrer">
+            MET Norway
+          </a>
+          , licensed under{" "}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC BY 4.0
+          </a>
+          . Values are adapted for Almaty time and units; sunrise/sunset use
+          SunCalc (MIT). Missing probabilities and gusts are shown as
+          unavailable. Forecast guidance is not an official warning service.
+        </p>
         <h2>Events & travel information</h2>
         <p>
-          Event dates and venues are attributed to their organisers or ticket
-          listings on each card. Descriptions are original editorial summaries.
-          Event images show Almaty scenery, not official posters or coverage of
-          the event. Always confirm the listing before booking.
+          Public upcoming event dates are checked daily on Sxodim, with a small
+          factual index linking to original listings. Event descriptions and
+          posters are not copied. Event dates and venues are attributed to their
+          organisers or ticket listings on each card. Descriptions are original
+          editorial summaries. Event images show Almaty scenery, not official
+          posters or coverage of the event. Always confirm the listing before
+          booking.
         </p>
         <p>
           Travel information links to official tourism, resort, government, and

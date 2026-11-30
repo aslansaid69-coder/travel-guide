@@ -1,10 +1,7 @@
+import { fetchPublicEvents } from "@/lib/public-events";
 import { translateCandidates } from "@/lib/hub/translations";
 import { catalog, settings } from "@/lib/hub/store";
-import {
-  discoverOSM,
-  exchangeRates,
-  closureScan,
-} from "@/lib/hub/discovery";
+import { discoverOSM, exchangeRates, closureScan } from "@/lib/hub/discovery";
 import { readSnapshot } from "./store";
 import { boundedBody } from "./body";
 import { createHash } from "node:crypto";
@@ -17,7 +14,7 @@ import {
   safeHttps,
   type EventSource,
 } from "@/lib/event-core";
-import { fetchWeather, weatherConfigured } from "@/lib/weather/provider";
+import { fetchMetWeather } from "@/lib/weather/met-no";
 import { weatherAdvice } from "@/lib/weather/advice";
 import type { Adapter, SourceKind, SourceResult } from "./types";
 export const revision = (data: unknown) =>
@@ -68,20 +65,30 @@ export async function readFeed(
 }
 export function adapters(): Adapter[] {
   const weather: Adapter = {
-    key: "weather.open-meteo",
+    key: "weather.met-no",
     kind: "weather",
-    label: "Almaty weather · Open-Meteo",
+    label: "Almaty forecast · MET Norway (CC BY 4.0)",
     load: async () =>
-      weatherConfigured()
-        ? success(await fetchWeather(), "Fresh forecast received.", 1)
-        : {
-            status: "not_configured",
-            reason:
-              "Select evaluation mode or configure a commercial Open-Meteo key.",
-            requests: 0,
-          },
+      success(
+        await fetchMetWeather(),
+        "Free forecast refreshed; missing metrics remain unavailable.",
+        1,
+      ),
   };
   const curated: Adapter[] = [
+    {
+      key: "events.public.sxodim",
+      kind: "events",
+      label: "Sxodim public event dates and source links",
+      load: async () => {
+        const result = await fetchPublicEvents();
+        return success(
+          result.events,
+          "Public factual event dates checked; original descriptions and posters are not copied.",
+          result.requests,
+        );
+      },
+    },
     {
       key: "events.curated",
       kind: "events",
@@ -165,7 +172,7 @@ export function adapters(): Adapter[] {
     "menus",
     "prices",
   ] as const) {
-    if (![...events, ...external].some((a) => a.kind === kind))
+    if (![...curated, ...events, ...external].some((a) => a.kind === kind))
       curated.push({
         key: `${kind}.external`,
         kind,

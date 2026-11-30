@@ -21,7 +21,7 @@ function risky(h: WeatherHour) {
   return (
     h.code >= 95 ||
     h.wind >= 50 ||
-    h.gust >= 70 ||
+    (h.gust ?? 0) >= 70 ||
     h.temperature <= -15 ||
     h.temperature >= 35 ||
     h.precipitation >= 8
@@ -49,7 +49,10 @@ export function weatherAdvice(
   const daylight = hours.filter((h) => h.daylight);
   const cold = Math.min(today.min, ...daylight.map((h) => h.feelsLike));
   const warm = Math.max(today.max, ...daylight.map((h) => h.temperature));
-  const rain = Math.max(today.rainChance, ...hours.map((h) => h.rainChance));
+  const rain = Math.max(
+    today.rainChance ?? 0,
+    ...hours.map((h) => h.rainChance ?? 0),
+  );
   const wind = Math.max(today.wind, ...hours.map((h) => h.wind));
   const snow = hours.some((h) =>
     [71, 73, 75, 77, 85, 86, 56, 57, 66, 67].includes(h.code),
@@ -72,7 +75,7 @@ export function weatherAdvice(
   if (rain >= 40 || today.precipitation >= 1)
     clothing.push("Pack a waterproof shell; rain or snow is possible.");
   if (wind >= 25) clothing.push("Add a windproof outer layer.");
-  if (today.uv >= 3)
+  if ((today.uv ?? 0) >= 3)
     clothing.push(
       "Bring sun protection, sunglasses, and a brimmed hat, especially around midday.",
     );
@@ -85,7 +88,10 @@ export function weatherAdvice(
     cautions.push(
       "Thunderstorms are forecast. Avoid exposed trails and check local advisories.",
     );
-  if (hours.some((h) => h.wind >= 50 || h.gust >= 70) || today.gust >= 70)
+  if (
+    hours.some((h) => h.wind >= 50 || (h.gust ?? 0) >= 70) ||
+    (today.gust ?? 0) >= 70
+  )
     cautions.push("Strong wind or gusts may disrupt exposed walks and lifts.");
   if (cold <= -15)
     cautions.push(
@@ -99,12 +105,12 @@ export function weatherAdvice(
     cautions.push("Heavy precipitation may affect paths and roads.");
   if (snow)
     cautions.push("Snow or freezing precipitation may make paths slippery.");
-  if (today.uv >= 8)
+  if ((today.uv ?? 0) >= 8)
     cautions.push("Very high UV is forecast; plan shade breaks around midday.");
   const candidates = daylight.filter(
     (h) =>
       h.time >= now.valueOf() / 1000 &&
-      h.rainChance < 50 &&
+      (h.rainChance === null || h.rainChance < 50) &&
       h.precipitation < 1 &&
       !risky(h),
   );
@@ -117,9 +123,9 @@ export function weatherAdvice(
       (s, h) =>
         s +
         Math.abs(h.feelsLike - 20) +
-        h.rainChance * 0.4 +
+        (h.rainChance ?? 50) * 0.4 +
         h.wind * 0.3 +
-        Math.max(0, h.uv - 5) * 3,
+        Math.max(0, (h.uv ?? 0) - 5) * 3,
       0,
     );
     if (!best || score < best.score)

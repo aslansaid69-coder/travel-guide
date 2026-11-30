@@ -5,9 +5,24 @@ import { database } from "@/lib/db";
 import { itemSchema, type CatalogItem } from "@/lib/hub/types";
 import { guideSchema, type Guide } from "@/lib/platform/types";
 import { HttpError } from "@/lib/hub/security";
-import { estimateTour, EstimateError, type Estimate, type EstimateGuide, type EstimatePlace } from "@/lib/pricing/estimate";
-import { defaultPricing, pricingSchema, type PricingSettings } from "@/lib/pricing/settings";
-import { guideDayRate, matchGuides, type Match, type MatchCandidate } from "@/lib/guides/match";
+import {
+  estimateTour,
+  EstimateError,
+  type Estimate,
+  type EstimateGuide,
+  type EstimatePlace,
+} from "@/lib/pricing/estimate";
+import {
+  defaultPricing,
+  pricingSchema,
+  type PricingSettings,
+} from "@/lib/pricing/settings";
+import {
+  guideDayRate,
+  matchGuides,
+  type Match,
+  type MatchCandidate,
+} from "@/lib/guides/match";
 import { ACTIVE_STATUSES } from "./status";
 import { OSRM_ATTRIBUTION, roadRoute } from "@/lib/routing/osrm";
 
@@ -23,8 +38,12 @@ export type TourRequest = z.infer<typeof tourRequestSchema>;
 
 export async function pricingSettings(): Promise<PricingSettings> {
   try {
-    const r = (await database()`SELECT data FROM app_settings WHERE key='pricing'`)[0];
-    return r ? pricingSchema.parse({ ...defaultPricing, ...(r.data as object) }) : defaultPricing;
+    const r = (
+      await database()`SELECT data FROM app_settings WHERE key='pricing'`
+    )[0];
+    return r
+      ? pricingSchema.parse({ ...defaultPricing, ...(r.data as object) })
+      : defaultPricing;
   } catch {
     return defaultPricing;
   }
@@ -34,10 +53,19 @@ export async function pricingSettings(): Promise<PricingSettings> {
 export async function loadTourPlaces(ids: string[]): Promise<CatalogItem[]> {
   const unique = [...new Set(ids)];
   const rows =
-    await database()`SELECT data,status FROM hub_catalog WHERE id = ANY(${unique}::text[]) AND status='approved'`;
-  const byId = new Map(rows.map((r) => [String((r.data as { id: string }).id), itemSchema.parse({ ...(r.data as object), status: r.status })]));
+    await database()`SELECT data,status FROM hub_catalog WHERE id = ANY(${unique}::text[]) AND status='approved' AND COALESCE((data->>'closed')::boolean,false)=false`;
+  const byId = new Map(
+    rows.map((r) => [
+      String((r.data as { id: string }).id),
+      itemSchema.parse({ ...(r.data as object), status: r.status }),
+    ]),
+  );
   const missing = unique.filter((id) => !byId.has(id));
-  if (missing.length) throw new HttpError(400, "Some selected places are no longer available. Please refresh your selection.");
+  if (missing.length)
+    throw new HttpError(
+      400,
+      "Some selected places are no longer available. Please refresh your selection.",
+    );
   return unique.map((id) => byId.get(id)!);
 }
 
@@ -50,7 +78,8 @@ export function ticketOf(item: CatalogItem): EstimatePlace["ticket"] {
     maxMinor: p.type === "free" ? 0 : p.max,
     childMinor: p.child,
     currency: p.currency,
-    perPerson: p.type === "per-person" || p.type === "range" || p.type === "free",
+    perPerson:
+      p.type === "per-person" || p.type === "range" || p.type === "free",
   };
 }
 
@@ -64,13 +93,19 @@ export const toEstimatePlace = (item: CatalogItem): EstimatePlace => ({
 });
 
 /** Regions a guide must cover: "Almaty" for city places, otherwise the place's region. */
-export const regionsOf = (items: CatalogItem[]) => [...new Set(items.map((i) => i.region || "Almaty"))];
+export const regionsOf = (items: CatalogItem[]) => [
+  ...new Set(items.map((i) => i.region || "Almaty")),
+];
 
 /** Trip window in Asia/Almaty: 09:00 on the start day until 21:00 on the last day. */
 export function tripWindow(startDate: string, days: number) {
   const start = new Date(`${startDate}T09:00:00+05:00`);
   const end = new Date(start.valueOf() + (days - 1) * 86400000 + 12 * 3600000);
-  return { start, end, endDate: new Date(end.valueOf() + 5 * 3600000).toISOString().slice(0, 10) };
+  return {
+    start,
+    end,
+    endDate: new Date(end.valueOf() + 5 * 3600000).toISOString().slice(0, 10),
+  };
 }
 
 async function guideCandidates(): Promise<MatchCandidate[]> {
@@ -83,7 +118,10 @@ async function guideCandidates(): Promise<MatchCandidate[]> {
         SELECT guide_id,(start_date::timestamp AT TIME ZONE 'Asia/Almaty'),((end_date + 1)::timestamp AT TIME ZONE 'Asia/Almaty') FROM tour_bookings WHERE guide_id IS NOT NULL AND status = ANY(${ACTIVE_STATUSES as string[]}::text[]) AND (status <> 'pending' OR expires_at > now())`,
   ]);
   return guides.flatMap((g) => {
-    const parsed = guideSchema.safeParse({ ...(g.data as object), status: g.status });
+    const parsed = guideSchema.safeParse({
+      ...(g.data as object),
+      status: g.status,
+    });
     if (!parsed.success) return [];
     const id = String(g.id);
     return [
@@ -91,10 +129,17 @@ async function guideCandidates(): Promise<MatchCandidate[]> {
         guide: parsed.data,
         windows: windows
           .filter((w) => w.guide_id === id)
-          .map((w) => ({ start: new Date(String(w.starts_at)), end: new Date(String(w.ends_at)), blocked: Boolean(w.blocked) })),
+          .map((w) => ({
+            start: new Date(String(w.starts_at)),
+            end: new Date(String(w.ends_at)),
+            blocked: Boolean(w.blocked),
+          })),
         busy: busy
           .filter((b) => b.guide_id === id)
-          .map((b) => ({ start: new Date(String(b.starts_at)), end: new Date(String(b.ends_at)) })),
+          .map((b) => ({
+            start: new Date(String(b.starts_at)),
+            end: new Date(String(b.ends_at)),
+          })),
         reviewRating: g.rating === null ? null : Number(g.rating),
         reviewCount: Number(g.reviews || 0),
       },
@@ -104,34 +149,58 @@ async function guideCandidates(): Promise<MatchCandidate[]> {
 
 export type TourQuote = {
   estimate: Estimate;
-  places: { id: string; slug: string; name: string; lat: number; lng: number; image: string; priceNote: string }[];
+  places: {
+    id: string;
+    slug: string;
+    name: string;
+    lat: number;
+    lng: number;
+    image: string;
+    priceNote: string;
+  }[];
   regions: string[];
   guide: { id: string; name: string } | null;
   startDate?: string;
   endDate?: string;
   /** Road route (OSRM) or straight-line fallback, for the map and the distance note. */
-  route: { source: "osrm" | "straight-line"; note: string; geometry: [number, number][] };
+  route: {
+    source: "osrm" | "straight-line";
+    note: string;
+    geometry: [number, number][];
+  };
 };
 
 /** The single entry point for prices shown anywhere (builder, assistant, checkout). */
-export async function quoteTour(input: TourRequest): Promise<TourQuote & { matches?: Match[] }> {
+export async function quoteTour(
+  input: TourRequest,
+): Promise<TourQuote & { matches?: Match[] }> {
   const settings = await pricingSettings();
   const items = await loadTourPlaces(input.placeIds);
   const candidates = await guideCandidates();
   let guide: EstimateGuide;
   let chosen: Guide | null = null;
   if (input.guideId) {
-    chosen = candidates.find((c) => c.guide.id === input.guideId)?.guide ?? null;
+    chosen =
+      candidates.find((c) => c.guide.id === input.guideId)?.guide ?? null;
     if (!chosen) throw new HttpError(400, "This guide is not available.");
-    guide = { kind: "selected", id: chosen.id, name: chosen.name, dayRateMinor: guideDayRate(chosen) };
+    guide = {
+      kind: "selected",
+      id: chosen.id,
+      name: chosen.name,
+      dayRateMinor: guideDayRate(chosen),
+    };
   } else {
-    const rates = candidates.filter((c) => c.guide.currency === settings.currency).map((c) => guideDayRate(c.guide));
+    const rates = candidates
+      .filter((c) => c.guide.currency === settings.currency)
+      .map((c) => guideDayRate(c.guide));
     guide = {
       kind: "market",
       count: rates.length,
       minDayMinor: rates.length ? Math.min(...rates) : 0,
       maxDayMinor: rates.length ? Math.max(...rates) : 0,
-      averageDayMinor: rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : 0,
+      averageDayMinor: rates.length
+        ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length)
+        : 0,
     };
   }
   const start = { lat: settings.startLat, lng: settings.startLng };
@@ -139,7 +208,13 @@ export async function quoteTour(input: TourRequest): Promise<TourQuote & { match
   let estimate: Estimate;
   try {
     estimate = estimateTour(
-      { places: items.map(toEstimatePlace), adults: input.adults, children: input.children, guide, legs: road?.legs },
+      {
+        places: items.map(toEstimatePlace),
+        adults: input.adults,
+        children: input.children,
+        guide,
+        legs: road?.legs,
+      },
       settings,
     );
   } catch (error) {
@@ -165,7 +240,9 @@ export async function quoteTour(input: TourRequest): Promise<TourQuote & { match
       lat: i.lat,
       lng: i.lng,
       image: i.photos[0]?.url || i.image,
-      priceNote: i.price?.note || (i.priceStatus === "not_found" ? "Price not found" : ""),
+      priceNote:
+        i.price?.note ||
+        (i.priceStatus === "not_found" ? "Price not found" : ""),
     })),
   };
   if (input.startDate) {
@@ -180,7 +257,10 @@ export async function quoteTour(input: TourRequest): Promise<TourQuote & { match
       currency: settings.currency,
     });
     if (chosen && !result.matches.some((m) => m.guide.id === chosen.id))
-      throw new HttpError(409, "This guide is no longer free on these dates. Please choose another guide.");
+      throw new HttpError(
+        409,
+        "This guide is no longer free on these dates. Please choose another guide.",
+      );
   }
   return result;
 }
@@ -190,7 +270,10 @@ export const publicMatch = (m: Match, lang: "en" | "ru" | "kk") => ({
   id: m.guide.id,
   name: m.guide.name,
   photo: m.guide.photo,
-  bio: (lang === "kk" && m.guide.bioKk) || (lang !== "en" && m.guide.bioRu) || m.guide.bio,
+  bio:
+    (lang === "kk" && m.guide.bioKk) ||
+    (lang !== "en" && m.guide.bioRu) ||
+    m.guide.bio,
   languages: m.guide.languages,
   specialties: m.guide.specialties,
   areas: m.guide.areas,
@@ -213,10 +296,14 @@ export const bookingInputSchema = tourRequestSchema.extend({
 });
 
 /** Creates a pending booking from a server-side re-quote (client numbers are never trusted). */
-export async function createBooking(user: { id: string; email: string }, raw: unknown) {
+export async function createBooking(
+  user: { id: string; email: string },
+  raw: unknown,
+) {
   const input = bookingInputSchema.parse(raw);
   const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
-  if (input.startDate <= today) throw new HttpError(400, "Choose a start date from tomorrow onwards.");
+  if (input.startDate <= today)
+    throw new HttpError(400, "Choose a start date from tomorrow onwards.");
   const quote = await quoteTour(input);
   if (!quote.endDate) throw new HttpError(400, "Choose a start date.");
   const settings = await pricingSettings();
@@ -282,6 +369,7 @@ export async function getBooking(id: string) {
 /** A traveller sees only their own bookings; staff use the admin pages. */
 export async function ownBooking(id: string, userId: string) {
   const b = await getBooking(id);
-  if (!b || b.user_id !== userId) throw new HttpError(404, "Booking not found.");
+  if (!b || b.user_id !== userId)
+    throw new HttpError(404, "Booking not found.");
   return b;
 }

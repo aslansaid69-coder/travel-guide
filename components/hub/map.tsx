@@ -15,24 +15,33 @@ export function TravelMap({
 }) {
   const ref = useRef<HTMLDivElement>(null),
     [loaded, setLoaded] = useState(false),
-    [routing, setRouting] = useState<RouteResult | null>(null);
+    [response, setResponse] = useState<{
+      key: string;
+      data: RouteResult | null;
+    } | null>(null);
+  const routeKey = JSON.stringify(
+    route?.map((p) => [p.id, p.lat, p.lng]) || [],
+  );
+  const routing = response?.key === routeKey ? response.data : null;
+  const displayed = route ?? items;
   const t = useT();
   useEffect(() => {
     let live = true;
-    if (route?.length)
-      void api("route", { itemIds: route.map((i) => i.id) })
-        .then((d: RouteResult) => {
-          if (live) setRouting(d);
+    const ids = (JSON.parse(routeKey) as [string, number, number][]).map(
+      (p) => p[0],
+    );
+    if (ids.length > 1)
+      void api("route", { itemIds: ids })
+        .then((data: RouteResult) => {
+          if (live) setResponse({ key: routeKey, data });
         })
         .catch(() => {
-          if (live) setRouting(null);
+          if (live) setResponse({ key: routeKey, data: null });
         });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs browser-only state (URL, storage, clock) or an async fetch result after hydration
-    else setRouting(null);
     return () => {
       live = false;
     };
-  }, [route]);
+  }, [routeKey]);
   useEffect(() => {
     if (!loaded || !ref.current) return;
     let disposed = false;
@@ -54,7 +63,7 @@ export function TravelMap({
         showCoverageOnHover: false,
         maxClusterRadius: 45,
       });
-      items.forEach((item, index) => {
+      displayed.forEach((item, index) => {
         const marker = L.marker([item.lat, item.lng], {
           icon: L.divIcon({
             className: "hub-map-pin",
@@ -76,9 +85,11 @@ export function TravelMap({
         cluster.addLayer(marker);
       });
       map.addLayer(cluster);
-      if (items.length)
+      if (displayed.length)
         map.fitBounds(
-          L.latLngBounds(items.map((i) => [i.lat, i.lng] as [number, number])),
+          L.latLngBounds(
+            displayed.map((i) => [i.lat, i.lng] as [number, number]),
+          ),
           { padding: [35, 35], maxZoom: 13 },
         );
       if (route && route.length > 1)
@@ -97,7 +108,7 @@ export function TravelMap({
       disposed = true;
       map?.remove();
     };
-  }, [items, route, onSelect, loaded, t, routing]);
+  }, [displayed, route, onSelect, loaded, t, routing]);
   return (
     <div className="hub-map-wrap">
       {loaded ? (

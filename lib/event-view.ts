@@ -11,15 +11,20 @@ export function visibleEvents(
   events: TravelEvent[],
   now = new Date(),
 ): TravelEvent[] {
-  const cutoff = new Date(`${almatyDay(now)}T00:00:00Z`);
-  cutoff.setUTCDate(cutoff.getUTCDate() - 30);
-  const cutoffDay = cutoff.toISOString().slice(0, 10);
+  const today = almatyDay(now);
   const seen = new Set<string>();
   return events
     .filter((e) => {
       const end = e.endDate || e.startDate;
       const day = end.length === 10 ? end : almatyDay(new Date(end));
-      if (day < cutoffDay || seen.has(e.id)) return false;
+      // Date-only events last through their Almaty calendar day. Timed events
+      // expire at their explicit end, or start time when no end was supplied.
+      if (
+        day < today ||
+        (end.length > 10 && new Date(end) < now) ||
+        seen.has(e.id)
+      )
+        return false;
       seen.add(e.id);
       return true;
     })

@@ -3,34 +3,37 @@ export type WeatherHour = {
   temperature: number;
   feelsLike: number;
   humidity: number;
-  rainChance: number;
+  rainChance: number | null;
   precipitation: number;
   wind: number;
-  gust: number;
-  uv: number;
+  gust: number | null;
+  uv: number | null;
   code: number;
   daylight: boolean;
+  intervalHours?: number;
 };
 export type WeatherDay = {
   date: string;
   min: number;
   max: number;
   code: number;
-  rainChance: number;
+  rainChance: number | null;
   precipitation: number;
   wind: number;
-  gust: number;
-  uv: number;
+  gust: number | null;
+  uv: number | null;
   sunrise: number;
   sunset: number;
 };
 export type WeatherData = {
-  provider: "Open-Meteo";
+  provider: "Open-Meteo" | "MET Norway";
+  modelUpdatedAt?: string;
+  forecastNote?: string;
   attributionUrl: string;
   fetchedAt: string;
   current: Omit<WeatherHour, "rainChance" | "uv"> & {
-    rainChance: number;
-    uv: number;
+    rainChance: number | null;
+    uv: number | null;
   };
   hourly: WeatherHour[];
   daily: WeatherDay[];

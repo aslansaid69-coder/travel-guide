@@ -33,7 +33,6 @@ try {
     "/plan",
     "/guides",
     "/deals",
-    "/guide",
     "/ui-states",
     "/checkout/" + id,
     "/tour/" + id,
@@ -52,7 +51,13 @@ try {
   check(
     "public and client-shell routes render with a main landmark and no private fixture data",
   );
-  for (const path of ["/admin/research", "/admin/guides", "/admin/payments"]) {
+  for (const path of [
+    "/admin/research",
+    "/admin/guides",
+    "/admin/payments",
+    "/guide",
+    "/account",
+  ]) {
     const r = await fetch(base + path, { redirect: "manual" });
     assert.equal(r.status, 307, path);
     assert.ok(r.headers.get("location")?.includes("/auth/sign-in"));
