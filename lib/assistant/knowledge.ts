@@ -1,5 +1,5 @@
 import "server-only";
-import { travelTips } from "@/lib/travel-tips";
+import { matchingTravelTips } from "@/lib/travel-tips";
 import { listCameras } from "@/lib/cameras/store";
 import { database } from "@/lib/db";
 import { getEvents } from "@/lib/events";
@@ -13,16 +13,7 @@ export async function freshKnowledge(
 ): Promise<PublicKnowledge> {
   const topics = knowledgeTopics(message),
     data: PublicKnowledge = { unavailable: [] };
-  const tipTerms = [
-    /visa|passport|entry|виза|паспорт|кіру/i,
-    /currency|tenge|exchange|валют|тенге|ақша/i,
-    /transport|bus|metro|taxi|yandex|автобус|метро|такси|көлік/i,
-    /sim|esim|mobile|сим|связь|байланыс/i,
-    /safety|safe|безопас|қауіпсіз/i,
-    /season|best time to visit|сезон|когда ехать|мезгіл/i,
-    /food|eat|beshbarmak|vegetarian|еда|поесть|бешбармак|тағам/i,
-  ];
-  data.tips = travelTips.filter((_, i) => tipTerms[i].test(message));
+  data.tips = matchingTravelTips(message);
   await Promise.all([
     topics.cameras
       ? listCameras()

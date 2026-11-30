@@ -43,3 +43,16 @@ export const travelTips = [
     source: "Discover more of Almaty",
   },
 ];
+
+const tipTerms = [
+  /\b(?:visa|passport|entry rules|immigration)\b|виза|паспорт|кіру/i,
+  /\b(?:currency|tenge|exchange|money)\b|валют|тенге|ақша/i,
+  /\b(?:transport|bus|buses|metro|taxi|yandex)\b|автобус|метро|такси|көлік/i,
+  /\b(?:sim|esim|mobile|internet)\b|сим.карт|связь|байланыс/i,
+  /\b(?:safety|safe|emergency)\b|безопас|қауіпсіз/i,
+  /\b(?:season|seasons|best time to visit)\b|сезон|когда ехать|мезгіл/i,
+  /\b(?:food|eat|eating|beshbarmak|vegetarian)\b|еда|поесть|бешбармак|тағам/i,
+];
+export function matchingTravelTips(message: string) {
+  return travelTips.filter((_, i) => tipTerms[i].test(message));
+}

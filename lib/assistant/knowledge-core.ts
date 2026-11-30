@@ -60,10 +60,9 @@ export function knowledgeAnswer(
       parts.push(
         `${pick(lang, "Almaty city-centre forecast", "Прогноз для центра Алматы", "Алматы орталығының болжамы")} · ${stamp}\n${Math.round(h.temperature)}°C · ${pick(lang, "feels like", "ощущается", "сезіледі")} ${Math.round(h.feelsLike)}°C · ${pick(lang, "wind", "ветер", "жел")} ${Math.round(h.wind)} km/h · ${pick(lang, "humidity", "влажность", "ылғалдылық")} ${Math.round(h.humidity)}%.`,
       );
-      const today = now.toISOString().slice(0, 10),
-        localDate = new Date(now.valueOf() + 5 * 3600000)
-          .toISOString()
-          .slice(0, 10);
+      const localDate = new Date(now.valueOf() + 5 * 3600000)
+        .toISOString()
+        .slice(0, 10);
       if (!data.weather.stale && data.weather.advice?.date === localDate) {
         if (lang === "en")
           parts.push(
@@ -106,7 +105,7 @@ export function knowledgeAnswer(
           ),
         );
       parts.push(
-        `${pick(lang, "Source", "Источник", "Дереккөз")}: ${w.provider} · ${pick(lang, "saved", "сохранён", "сақталды")} ${updated || today}. /#live`,
+        `${pick(lang, "Source", "Источник", "Дереккөз")}: ${w.provider} · ${pick(lang, "saved", "сохранён", "сақталды")} ${updated ? new Date(updated).toLocaleString(lang === "en" ? "en-GB" : lang === "ru" ? "ru-RU" : "kk-KZ", { timeZone: "Asia/Almaty", dateStyle: "medium", timeStyle: "short" }) : pick(lang, "time unavailable", "время неизвестно", "уақыты белгісіз")}. /#live`,
       );
     } else
       parts.push(

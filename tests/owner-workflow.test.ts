@@ -1,4 +1,5 @@
 import test from "node:test";
+import { matchingTravelTips } from "../lib/travel-tips";
 import assert from "node:assert/strict";
 import { manualPlace, manualPlaceSchema } from "../lib/places/manual";
 import {
@@ -143,4 +144,17 @@ test("booking and payment bot answers describe a request and verified offline pa
   const answer = bestFaq("How do I pay by card?")!.answer.en;
   assert(answer.includes("after verifying receipt"));
   assert(!answer.includes("We accept bank cards"));
+});
+
+test("weather and simple questions do not accidentally match food or SIM advice", () => {
+  assert.equal(matchingTravelTips("Weather today and what to wear?").length, 0);
+  assert.equal(matchingTravelTips("A simple day plan").length, 0);
+  assert.equal(
+    matchingTravelTips("What food can I eat?")[0].title,
+    "Come hungry",
+  );
+  assert.equal(
+    matchingTravelTips("Where can I buy a SIM?")[0].title,
+    "Stay connected",
+  );
 });

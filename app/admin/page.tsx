@@ -97,10 +97,11 @@ export default async function Dashboard() {
   const pendingReviews =
     Number(r.places || 0) + Number(r.guides || 0) + Number(r.trips || 0);
   const pay = paymentProvider();
-  const setup = [
-    { label: "Database", ok: !!process.env.DATABASE_URL },
+  const setup: { label: string; ok: boolean; required?: boolean }[] = [
+    { label: "Database", ok: !!process.env.DATABASE_URL, required: true },
     {
       label: "Sign-in (Neon Auth)",
+      required: true,
       ok:
         !!process.env.NEON_AUTH_BASE_URL &&
         !!process.env.NEON_AUTH_COOKIE_SECRET,
@@ -112,7 +113,11 @@ export default async function Dashboard() {
       ok: true,
     },
     {
-      label: `Payments (${pay.label}${pay.configured() && pay.testMode() ? ", test mode" : ""})`,
+      label: "Manager-assisted payment (no payment API)",
+      ok: true,
+    },
+    {
+      label: `Optional card checkout (${pay.label}${pay.configured() && pay.testMode() ? ", test mode" : ""})`,
       ok: pay.configured(),
     },
     {
@@ -283,16 +288,17 @@ export default async function Dashboard() {
           >
             {setup.map((s) => (
               <li key={s.label}>
-                <Badge tone={s.ok ? "ok" : "bad"}>
-                  {s.ok ? "OK" : "Missing"}
+                <Badge tone={s.ok ? "ok" : s.required ? "bad" : "warn"}>
+                  {s.ok ? "OK" : s.required ? "Missing" : "Optional"}
                 </Badge>{" "}
                 {s.label}
               </li>
             ))}
           </ul>
           <p className="admin-muted">
-            Keys are set in Vercel → Project → Settings → Environment Variables,
-            then redeploy.
+            The bot, private inbox and manager-assisted payments work without
+            optional service keys. Configure email, uploads or card checkout
+            only when you want to use them.
           </p>
         </section>
       </div>
