@@ -1,3 +1,4 @@
+import { paymentInstructions } from "@/lib/admin/offline-payments";
 import { validUnsubscribe } from "./newsletter";
 import { routeFor } from "./routing";
 import { randomUUID } from "node:crypto";
@@ -133,8 +134,9 @@ export async function handle(request: Request, path: string[]) {
       const quotes = r.quote_id
         ? await sql`SELECT id,plan_version,breakdown,amount_minor,currency,deposit_percent,terms,status,expires_at FROM hub_quotes WHERE id=${r.quote_id}`
         : [];
-      const messages =
-        await sql`SELECT id,actor,body,created_at FROM hub_messages WHERE request_id=${id} AND visibility='client' ORDER BY created_at LIMIT 200`;
+      const messages = (
+        await sql`SELECT id,actor,body,created_at FROM hub_messages WHERE request_id=${id} AND visibility='client' ORDER BY id DESC LIMIT 200`
+      ).reverse();
       return json({
         request: {
           id: r.id,
@@ -144,6 +146,8 @@ export async function handle(request: Request, path: string[]) {
           version: r.version,
         },
         quote: quotes[0] || null,
+        paymentInstructions:
+          quotes[0]?.status === "approved" ? await paymentInstructions() : "",
         messages,
       });
     }
@@ -170,13 +174,15 @@ export async function handle(request: Request, path: string[]) {
           menuDrafts:
             await sql`SELECT id,item_id,data,status,created_at FROM hub_menu_drafts WHERE actor=${staff.id} ORDER BY created_at DESC LIMIT 30`,
         });
+      const priorityRequest =
+        new URL(request.url).searchParams.get("request")?.slice(0, 120) || "";
       const requests =
         staff.role === "owner"
-          ? await sql`SELECT r.*,p.data AS plan,p.version AS plan_version,q.amount_minor AS quote_amount,q.currency AS quote_currency,q.terms AS quote_terms FROM hub_requests r JOIN hub_plans p ON p.id=r.plan_id LEFT JOIN hub_quotes q ON q.id=r.quote_id ORDER BY r.created_at DESC LIMIT 200`
-          : await sql`SELECT r.*,p.data AS plan,p.version AS plan_version,q.amount_minor AS quote_amount,q.currency AS quote_currency,q.terms AS quote_terms FROM hub_requests r JOIN hub_plans p ON p.id=r.plan_id LEFT JOIN hub_quotes q ON q.id=r.quote_id WHERE r.assigned_to=${staff.id} ORDER BY r.created_at DESC LIMIT 200`;
+          ? await sql`SELECT r.*,p.data AS plan,p.version AS plan_version,q.amount_minor AS quote_amount,q.currency AS quote_currency,q.terms AS quote_terms FROM hub_requests r JOIN hub_plans p ON p.id=r.plan_id LEFT JOIN hub_quotes q ON q.id=r.quote_id ORDER BY (r.id=${priorityRequest}) DESC,r.created_at DESC LIMIT 200`
+          : await sql`SELECT r.*,p.data AS plan,p.version AS plan_version,q.amount_minor AS quote_amount,q.currency AS quote_currency,q.terms AS quote_terms FROM hub_requests r JOIN hub_plans p ON p.id=r.plan_id LEFT JOIN hub_quotes q ON q.id=r.quote_id WHERE r.assigned_to=${staff.id} ORDER BY (r.id=${priorityRequest}) DESC,r.created_at DESC LIMIT 200`;
       const requestIds = requests.map((r) => r.id);
       const messages = requestIds.length
-        ? await sql`SELECT id,request_id,actor,visibility,body,created_at FROM hub_messages WHERE request_id=ANY(${requestIds}::text[]) ORDER BY created_at DESC LIMIT 500`
+        ? await sql`SELECT id,request_id,actor,visibility,body,created_at FROM hub_messages WHERE request_id=ANY(${requestIds}::text[]) ORDER BY (request_id=${priorityRequest}) DESC,created_at DESC LIMIT 500`
         : [];
       const [conf, slots, staffRows] = await Promise.all([
         settings(),

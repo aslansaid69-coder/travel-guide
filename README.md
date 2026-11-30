@@ -1,3 +1,5 @@
+Owner workflow (30 November): [places, guides, client conversations, free offline payments and the current-site bot](docs/OWNER-WORKFLOW.md).
+
 # November 30 repair
 
 The itinerary catalog, stale tour-price/route responses and hidden mobile planner link are repaired. Default weather uses free **MET Norway** forecasts (no key). Daily event discovery checks bounded public **Sxodim** date/link metadata; ended events expire automatically in Almaty time. See [free-service setup](docs/SETUP-FREE.md) and [audit and verification](docs/REPAIR-2026-11-30.md). Earlier release notes below are historical.

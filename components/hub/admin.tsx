@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import {
   itemSchema,
@@ -28,23 +28,31 @@ const categories = [
 ];
 const read = (o: object, key: string) => (o as Record<string, unknown>)[key];
 const parse = (f: FormData, key: string) => String(f.get(key) || "");
-export function HubAdmin() {
+export function HubAdmin({
+  initialRequestId = null,
+}: {
+  initialRequestId?: string | null;
+}) {
   const [data, setData] = useState<HubAdminData | null>(null),
     [tab, setTab] = useState("requests"),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
-    [selected, setSelected] = useState<string | null>(null),
+    [selected, setSelected] = useState<string | null>(initialRequestId),
     [edit, setEdit] = useState<CatalogItem | null>(null),
     [eventId] = useState(() => `event-${Date.now()}`);
-  function load() {
-    return api("admin").then(
+  const load = useCallback(() => {
+    return api(
+      initialRequestId
+        ? `admin?request=${encodeURIComponent(initialRequestId)}`
+        : "admin",
+    ).then(
       (value: HubAdminData) => setData(value),
       (e: Error) => setMessage(e.message),
     );
-  }
+  }, [initialRequestId]);
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
   async function action(body: unknown) {
     setBusy(true);
     setMessage("");

@@ -8,6 +8,7 @@ Style: warm, concise, practical. Use short paragraphs or bullet points. Offer to
 
 export const assistantSettingsSchema = z.object({
   enabled: z.boolean().default(true),
+  mode: z.enum(["bot", "ai"]).default("bot"),
   systemPrompt: z.string().trim().min(20).max(6000).default(DEFAULT_PROMPT),
   /** Messages per visitor per hour. */
   hourlyLimit: z.number().int().min(1).max(500).default(30),
@@ -19,7 +20,9 @@ export type AssistantSettings = z.infer<typeof assistantSettingsSchema>;
 
 export async function assistantSettings(): Promise<AssistantSettings> {
   try {
-    const r = (await database()`SELECT data FROM app_settings WHERE key='assistant'`)[0];
+    const r = (
+      await database()`SELECT data FROM app_settings WHERE key='assistant'`
+    )[0];
     return assistantSettingsSchema.parse(r?.data ?? {});
   } catch {
     return assistantSettingsSchema.parse({});

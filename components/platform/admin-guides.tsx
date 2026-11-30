@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Shell, useResource, Button, Field, Status, Money } from "./shared";
 import type { Guide } from "@/lib/platform/types";
 import type { GuideCandidate, GuidesAdminView } from "./view-types";
@@ -39,13 +39,22 @@ const empty: GuideDraft = {
   country: "KZ",
   status: "draft",
 };
-export function GuidesAdmin() {
+export function GuidesAdmin({ newGuideId }: { newGuideId?: string }) {
+  const editorRef = useRef<HTMLElement>(null);
   const s = useResource<GuidesAdminView>("admin/guides"),
-    [edit, setEdit] = useState<GuideDraft | null>(null),
+    [edit, setEdit] = useState<GuideDraft | null>(
+      newGuideId ? { ...empty, id: newGuideId } : null,
+    ),
     [requestId, setRequestId] = useState(""),
     [matches, setMatches] = useState<GuideCandidate[]>([]),
     [photoStatus, setPhotoStatus] = useState("");
-  const owner = s.data?.staff?.role === "owner" || s.data?.staff?.role === "admin";
+  const editId = edit?.id;
+  useEffect(() => {
+    if (editId)
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editId]);
+  const owner =
+    s.data?.staff?.role === "owner" || s.data?.staff?.role === "admin";
   return (
     <Shell
       title="The people behind the journey."
@@ -54,6 +63,30 @@ export function GuidesAdmin() {
       admin
     >
       <Status message={s.message} busy={s.busy} />
+      <section className="platform-card">
+        <h2>Add your guide in three steps</h2>
+        <p>
+          Create a draft with their real name, languages and day rate. Review
+          and activate the profile, then add available calendar dates below. A
+          profile with no calendar needs a manual availability check.
+        </p>
+        <div className="platform-actions">
+          <Button
+            primary
+            onClick={() =>
+              setEdit({ ...empty, id: "guide-" + crypto.randomUUID() })
+            }
+          >
+            Create guide profile
+          </Button>
+          <a href="#guide-calendars">Manage availability</a>
+        </div>
+        <p className="platform-muted">
+          A photo URL works without an upload API. Inviting a guide login is
+          optional for owner-managed profiles; email invitations require a
+          configured sender.
+        </p>
+      </section>
       <div className="platform-two">
         <section className="platform-card">
           <h2>Find a good match.</h2>
@@ -203,7 +236,11 @@ export function GuidesAdmin() {
         </section>
       </div>
       {edit && (
-        <section className="platform-card platform-detail">
+        <section
+          ref={editorRef}
+          id="guide-editor"
+          className="platform-card platform-detail"
+        >
           <div className="platform-panel-title">
             <h2>{edit.name || "New guide profile"}</h2>
             <Button onClick={() => setEdit(null)}>Close editor</Button>
@@ -229,6 +266,7 @@ export function GuidesAdmin() {
               ).map(([key, label]) => (
                 <Field label={label} key={key}>
                   <input
+                    readOnly={key === "id"}
                     required={key !== "phone" && key !== "photo"}
                     type={key === "email" ? "email" : "text"}
                     value={edit[key]}
@@ -257,7 +295,18 @@ export function GuidesAdmin() {
                 }}
               />
               {photoStatus && <small role="status">{photoStatus}</small>}
-              {edit.photo && <img src={edit.photo} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} />}
+              {edit.photo && (
+                <img
+                  src={edit.photo}
+                  alt=""
+                  style={{
+                    width: 72,
+                    height: 72,
+                    objectFit: "cover",
+                    borderRadius: 8,
+                  }}
+                />
+              )}
             </Field>
             <div className="platform-form-row">
               <Field label="English biography">
@@ -287,7 +336,10 @@ export function GuidesAdmin() {
                   max="70"
                   value={edit.experienceYears}
                   onChange={(e) =>
-                    setEdit({ ...edit, experienceYears: Number(e.target.value) })
+                    setEdit({
+                      ...edit,
+                      experienceYears: Number(e.target.value),
+                    })
                   }
                 />
               </Field>
@@ -301,7 +353,8 @@ export function GuidesAdmin() {
                   onChange={(e) =>
                     setEdit({
                       ...edit,
-                      rating: e.target.value === "" ? null : Number(e.target.value),
+                      rating:
+                        e.target.value === "" ? null : Number(e.target.value),
                     })
                   }
                 />
@@ -309,13 +362,17 @@ export function GuidesAdmin() {
               <Field label="Telegram">
                 <input
                   value={edit.telegram}
-                  onChange={(e) => setEdit({ ...edit, telegram: e.target.value })}
+                  onChange={(e) =>
+                    setEdit({ ...edit, telegram: e.target.value })
+                  }
                 />
               </Field>
               <Field label="WhatsApp">
                 <input
                   value={edit.whatsapp}
-                  onChange={(e) => setEdit({ ...edit, whatsapp: e.target.value })}
+                  onChange={(e) =>
+                    setEdit({ ...edit, whatsapp: e.target.value })
+                  }
                 />
               </Field>
             </div>
@@ -467,7 +524,7 @@ export function GuidesAdmin() {
         </section>
       )}
       <section className="platform-card platform-detail">
-        <h2>Guide calendars</h2>
+        <h2 id="guide-calendars">Guide calendars</h2>
         <form
           className="platform-form-row"
           onSubmit={(e) => {

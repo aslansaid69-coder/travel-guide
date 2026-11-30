@@ -104,10 +104,14 @@ export function Shell({
   children: React.ReactNode;
   admin?: boolean;
 }) {
+  const Container = admin ? "div" : "main";
   return (
     <>
-      <HubHeader />
-      <main id="main" className="hub-page platform-page">
+      {!admin && <HubHeader />}
+      <Container
+        id={admin ? undefined : "main"}
+        className="hub-page platform-page"
+      >
         <div className="platform-heading">
           <p className="eyebrow">{kicker}</p>
           <h1>{title}</h1>
@@ -115,7 +119,8 @@ export function Shell({
         </div>
         {admin && (
           <nav className="platform-subnav" aria-label="Owner tools">
-            <a href="/admin/hub">Requests & catalog</a>
+            <a href="/admin/requests">Client inbox</a>
+            <a href="/admin/hub">Quotes & catalog</a>
             <a href="/admin/research">Internet research</a>
             <a href="/admin/guides">Guides</a>
             <a href="/admin/payments">Payments & operations</a>
@@ -124,8 +129,8 @@ export function Shell({
           </nav>
         )}
         {children}
-      </main>
-      <HubFooter />
+      </Container>
+      {!admin && <HubFooter />}
     </>
   );
 }

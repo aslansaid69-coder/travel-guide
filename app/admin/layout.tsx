@@ -30,9 +30,9 @@ export default async function AdminLayout({
           <span className="admin-role">{ROLE_LABELS[user.role]}</span>
         </p>
       </aside>
-      <div className="admin-main" id="main">
+      <main className="admin-main" id="main">
         {children}
-      </div>
+      </main>
     </div>
   );
 }

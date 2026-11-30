@@ -4,14 +4,32 @@ import { can } from "@/lib/auth/roles";
 import { database } from "@/lib/db";
 import { aiConfigured, GROQ_MODEL } from "@/lib/ai/groq";
 import { assistantSettings, GROUNDING_RULES } from "@/lib/assistant/settings";
-import { likePattern, listParams, offset, PAGE_SIZE, type SearchParams } from "@/lib/admin/list";
-import { Badge, Empty, Filters, formatDate, Notice, PageHeader, Pagination } from "@/components/admin/ui";
+import {
+  likePattern,
+  listParams,
+  offset,
+  PAGE_SIZE,
+  type SearchParams,
+} from "@/lib/admin/list";
+import {
+  Badge,
+  Empty,
+  Filters,
+  formatDate,
+  Notice,
+  PageHeader,
+  Pagination,
+} from "@/components/admin/ui";
 import { SubmitButton } from "@/components/admin/confirm";
 import { saveAssistant } from "./actions";
 
 export const metadata = { title: "Assistant" };
 
-export default async function AssistantAdmin({ searchParams }: { searchParams: Promise<SearchParams> }) {
+export default async function AssistantAdmin({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   const user = await requirePage("assistant.conversations", "/admin/assistant");
   const raw = await searchParams;
   const p = listParams(raw);
@@ -27,9 +45,18 @@ export default async function AssistantAdmin({ searchParams }: { searchParams: P
   const manage = can(user.role, "assistant.manage");
   return (
     <>
-      <PageHeader title="Travel assistant" intro={`Free Groq AI (${GROQ_MODEL}) answers from our own places, prices and FAQ. Without a key, or when the free limit is reached, the built-in FAQ answers so the chat never breaks. Prices only come from the estimate engine.`}>
+      <PageHeader
+        title="Almaty with Love"
+        intro="Your free site bot reads current approved places, prices, guides, weather and upcoming events at answer time. Owner edits and successful updates are available to the next question; no retraining or API key is needed."
+      >
         <Badge tone={!aiConfigured() ? "warn" : s.enabled ? "ok" : "warn"}>
-          {!aiConfigured() ? "FAQ mode (add GROQ_API_KEY for AI)" : s.enabled ? "On" : "Off"}
+          {!s.enabled
+            ? "Off"
+            : s.mode === "bot"
+              ? "Current-site bot · no API key"
+              : aiConfigured()
+                ? `Optional AI · ${GROQ_MODEL}`
+                : "Bot fallback · AI key missing"}
         </Badge>
       </PageHeader>
       <Notice message={raw.notice} tone="ok" />
@@ -38,7 +65,9 @@ export default async function AssistantAdmin({ searchParams }: { searchParams: P
         <div className="admin-card admin-stat">
           <span>Questions today</span>
           <strong>{Number(stats[0]?.today || 0)}</strong>
-          <span>limit {s.dailyLimit}/day · {s.hourlyLimit}/hour per visitor</span>
+          <span>
+            limit {s.dailyLimit}/day · {s.hourlyLimit}/hour per visitor
+          </span>
         </div>
         <div className="admin-card admin-stat">
           <span>Questions · 30 days</span>
@@ -62,9 +91,14 @@ export default async function AssistantAdmin({ searchParams }: { searchParams: P
                 {rows.map((r) => (
                   <tr key={String(r.id)}>
                     <td>
-                      <Link href={`/admin/assistant/${String(r.id)}`}>{String(r.title || "(empty)")}</Link>
+                      <Link href={`/admin/assistant/${String(r.id)}`}>
+                        {String(r.title || "(empty)")}
+                      </Link>
                       <small>
-                        {String(r.language).toUpperCase()} · {r.user_id ? "signed-in" : "visitor"} · {Number(r.input_tokens) + Number(r.output_tokens)} tokens
+                        {String(r.language).toUpperCase()} ·{" "}
+                        {r.user_id ? "signed-in" : "visitor"} ·{" "}
+                        {Number(r.input_tokens) + Number(r.output_tokens)}{" "}
+                        tokens
                       </small>
                     </td>
                     <td>{Number(r.message_count)}</td>
@@ -75,30 +109,77 @@ export default async function AssistantAdmin({ searchParams }: { searchParams: P
             </table>
           </div>
           {!rows.length && <Empty>No conversations yet.</Empty>}
-          <Pagination base="/admin/assistant" params={p} total={Number(count[0]?.n || 0)} />
+          <Pagination
+            base="/admin/assistant"
+            params={p}
+            total={Number(count[0]?.n || 0)}
+          />
         </section>
         <section className="admin-card">
           <h2>Settings</h2>
           {manage ? (
             <form action={saveAssistant} className="admin-form">
               <label className="admin-check">
-                <input type="checkbox" name="enabled" defaultChecked={s.enabled} /> Assistant enabled
+                <input
+                  type="checkbox"
+                  name="enabled"
+                  defaultChecked={s.enabled}
+                />{" "}
+                Assistant enabled
               </label>
               <label className="admin-check">
-                <input type="checkbox" name="storeConversations" defaultChecked={s.storeConversations} /> Keep conversations for review
+                <input
+                  type="checkbox"
+                  name="storeConversations"
+                  defaultChecked={s.storeConversations}
+                />{" "}
+                Keep conversations for review
               </label>
               <label>
-                System prompt <small>Tone, focus and what to promote. Safety rules below are always added.</small>
-                <textarea name="systemPrompt" rows={10} defaultValue={s.systemPrompt} minLength={20} maxLength={6000} />
+                Answer mode
+                <select name="mode" defaultValue={s.mode}>
+                  <option value="bot">
+                    Free current-site bot · no external AI calls
+                  </option>
+                  <option value="ai">
+                    Optional Groq AI with bot fallback · free-tier limits apply
+                  </option>
+                </select>
+              </label>
+              <label>
+                Optional AI system prompt{" "}
+                <small>
+                  Tone, focus and what to promote. Safety rules below are always
+                  added.
+                </small>
+                <textarea
+                  name="systemPrompt"
+                  rows={10}
+                  defaultValue={s.systemPrompt}
+                  minLength={20}
+                  maxLength={6000}
+                />
               </label>
               <div className="admin-row">
                 <label>
                   Per visitor / hour
-                  <input name="hourlyLimit" type="number" min={1} max={500} defaultValue={s.hourlyLimit} />
+                  <input
+                    name="hourlyLimit"
+                    type="number"
+                    min={1}
+                    max={500}
+                    defaultValue={s.hourlyLimit}
+                  />
                 </label>
                 <label>
                   Whole site / day
-                  <input name="dailyLimit" type="number" min={10} max={100000} defaultValue={s.dailyLimit} />
+                  <input
+                    name="dailyLimit"
+                    type="number"
+                    min={10}
+                    max={100000}
+                    defaultValue={s.dailyLimit}
+                  />
                 </label>
               </div>
               <div className="admin-actions">
@@ -109,11 +190,15 @@ export default async function AssistantAdmin({ searchParams }: { searchParams: P
               </div>
             </form>
           ) : (
-            <p className="admin-muted">Only the owner changes assistant settings.</p>
+            <p className="admin-muted">
+              Only the owner changes assistant settings.
+            </p>
           )}
           <details>
             <summary>Always-on rules</summary>
-            <pre style={{ whiteSpace: "pre-wrap", fontSize: ".8rem" }}>{GROUNDING_RULES.trim()}</pre>
+            <pre style={{ whiteSpace: "pre-wrap", fontSize: ".8rem" }}>
+              {GROUNDING_RULES.trim()}
+            </pre>
           </details>
         </section>
       </div>

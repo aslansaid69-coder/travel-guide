@@ -506,10 +506,11 @@ export function PaymentsAdmin() {
               </Field>
               <Button busy={s.busy}>Record cash receipt</Button>
             </form>
-            <h2 className="platform-detail">Record actual cash returned</h2>
+            <h2 className="platform-detail">Record an actual offline refund</h2>
             <p className="platform-muted">
-              Record only cash you already returned to a traveller. This does
-              not issue a card refund or change Stripe funds.
+              Record only money you already returned to a traveller by cash or
+              bank transfer. This does not issue a card refund or change Stripe
+              funds.
             </p>
             <form
               className="platform-form-row"
@@ -518,7 +519,7 @@ export function PaymentsAdmin() {
                 const f = new FormData(e.currentTarget);
                 if (
                   !confirm(
-                    "Confirm that you already returned this cash amount?",
+                    "Confirm that you already returned this money outside the website?",
                   )
                 )
                   return;
@@ -543,7 +544,7 @@ export function PaymentsAdmin() {
                     ))}
                 </select>
               </Field>
-              <Field label="Cash actually returned (major units)">
+              <Field label="Money actually returned (major units)">
                 <input
                   name="amount"
                   type="number"
@@ -552,7 +553,7 @@ export function PaymentsAdmin() {
                   required
                 />
               </Field>
-              <Button busy={s.busy}>Record cash refund</Button>
+              <Button busy={s.busy}>Record offline refund</Button>
             </form>
             <h2 className="platform-detail">Refund ledger</h2>
             {s.data.refunds.map((r) => (

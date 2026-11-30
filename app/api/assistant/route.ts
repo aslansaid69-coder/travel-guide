@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (!settings.enabled)
       return fail(
         503,
-        "The travel assistant is turned off right now. Our team is happy to help by email or WhatsApp.",
+        "The travel assistant is turned off right now. Send your itinerary to our team through /plan.",
       );
     const q = input.parse(await body(request));
     await limit(request, "assistant", settings.hourlyLimit);

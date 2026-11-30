@@ -113,9 +113,7 @@ export async function handlePlatform(request: Request, path: string[]) {
         discountMinor: n?.discount || 0,
         voucherMinor: n?.voucher || 0,
         items: items.filter((i) =>
-          r.plan.days.some((d) =>
-            d.stops.some((s) => s.itemId === i.id),
-          ),
+          r.plan.days.some((d) => d.stops.some((s) => s.itemId === i.id)),
         ),
         upsells: items
           .filter(
@@ -125,9 +123,7 @@ export async function handlePlatform(request: Request, path: string[]) {
                 !i.outdoor ||
                 i.category === "transfer") &&
               ["transfer", "rental", "activity"].includes(i.category) &&
-              !r.plan.days.some((d) =>
-                d.stops.some((s) => s.itemId === i.id),
-              ),
+              !r.plan.days.some((d) => d.stops.some((s) => s.itemId === i.id)),
           )
           .slice(0, 4),
         weather,
@@ -194,6 +190,8 @@ export async function handlePlatform(request: Request, path: string[]) {
           `Booking: ${d.request_id}`,
           `Paid: ${(d.data.amountMinor / 100).toFixed(2)} ${d.data.currency}`,
           `Recorded: ${d.data.paidAt}`,
+          d.data.method ? `Method: ${d.data.method}` : "",
+          d.data.reference ? `Reference: ${d.data.reference}` : "",
           `Operator tax ID: ${d.data.operatorTaxId || "Not supplied"}`,
           d.data.providerReceipt || "",
           "This records a payment, not a statutory tax invoice. Contact the operator for a compliant tax invoice.",
@@ -220,7 +218,9 @@ export async function handlePlatform(request: Request, path: string[]) {
         contact: t.contact as { name?: string; phone?: string },
         placeIds: t.place_ids as string[],
         guideFeeMinor: Number(
-          ((t.lines as { key: string; min: number }[] | null) || []).find((l) => l.key === "guide")?.min || 0,
+          ((t.lines as { key: string; min: number }[] | null) || []).find(
+            (l) => l.key === "guide",
+          )?.min || 0,
         ),
       }));
       return json({
@@ -636,7 +636,10 @@ export async function handlePlatform(request: Request, path: string[]) {
     if (id === "guides") {
       if (b.action === "save") {
         if (!can(roleFromDatabase(staff.role), "guides.manage"))
-          throw new HttpError(403, "Owner or admin access required to edit guides.");
+          throw new HttpError(
+            403,
+            "Owner or admin access required to edit guides.",
+          );
         return json(await saveGuide(b.guide, staff.id));
       }
       if (b.action === "invite") {

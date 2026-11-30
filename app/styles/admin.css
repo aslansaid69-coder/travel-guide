@@ -395,3 +395,5 @@
 :root[data-theme="dark"] .admin-notice[data-tone] {
   filter: brightness(0.95);
 }
+
+.owner-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:22px 0}.owner-actions a{display:flex;flex-direction:column;gap:8px;padding:22px;border:1px solid var(--admin-border,#ccd4d8);border-radius:16px;text-decoration:none;color:inherit;background:var(--admin-card,#fff)}.owner-actions a:hover{border-color:#ff6b35}.owner-actions span{font-size:.9rem;line-height:1.5}.owner-start>p:last-child{max-width:85ch;line-height:1.7}

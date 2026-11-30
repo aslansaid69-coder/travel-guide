@@ -54,6 +54,7 @@ type RequestDetail = {
     expires_at: string;
     breakdown?: { adjustmentNote?: string };
   } | null;
+  paymentInstructions?: string;
   messages: MessageRow[];
 };
 const blank = (): Plan => ({
@@ -239,6 +240,7 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
       setRequestId("");
       setRequestData(null);
       setWizard(false);
+      if (params.get("request") === "booking") setIntent("booking");
     }
     const item = items.find((i) => i.id === add);
     if (guide) setPlan((p) => ({ ...p, preferredGuideId: guide }));
@@ -298,7 +300,24 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs browser-only state (URL, storage, clock) or an async fetch result after hydration
     void loadRequest();
-  }, [loadRequest]);
+    if (!requestId) return;
+    const refresh = () => {
+      if (!document.hidden) void loadRequest();
+    };
+    const timer = setInterval(refresh, 20000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [loadRequest, requestId]);
+  const threadReady = !!requestData;
+  useEffect(() => {
+    if (threadReady && requestId)
+      document
+        .getElementById("request-conversation")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [requestId, threadReady]);
   const quote = useMemo(
       () =>
         estimate(
@@ -1286,13 +1305,37 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
         </section>
       )}
       {requestId && requestData && (
-        <section className="hub-panel hub-request-thread">
+        <section
+          id="request-conversation"
+          className="hub-panel hub-request-thread"
+        >
           <p className="eyebrow">YOUR ALMATY TRAVEL DESK</p>
           <h2>{t("Messages & final quote")}</h2>
           <p>
             {t("Your request")} · {requestData.request.status} ·{" "}
             {requestData.request.paymentStatus}
           </p>
+          <p>
+            {t(
+              "Keep this private conversation link to return to your plan and messages.",
+            )}
+          </p>
+          {saved && (
+            <a href={`/trip/${saved.id}#edit=${encodeURIComponent(saved.key)}`}>
+              {t("Open private conversation")}
+            </a>
+          )}
+          {requestData.paymentInstructions && (
+            <div className="hub-quote">
+              <h3>{t("Payment instructions from your team")}</h3>
+              <p className="hub-prewrap">{requestData.paymentInstructions}</p>
+              <p>
+                {t(
+                  "Verify the recipient with your manager. A payment message is not a receipt; the team confirms money received.",
+                )}
+              </p>
+            </div>
+          )}
           {requestData.quote && (
             <div className="hub-quote">
               <h3>

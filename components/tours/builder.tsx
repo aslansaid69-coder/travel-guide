@@ -590,16 +590,24 @@ export function TourBuilder({
               )}
               <p>
                 <Link
-                  className="button button-outline"
-                  href={plannerHandoff(draft)}
+                  className="button button-accent"
+                  href={`${plannerHandoff(draft)}&request=booking`}
                 >
                   {t(
                     lang,
-                    "Continue with these stops in the flexible planner",
-                    "Продолжить с этими местами в планировщике",
-                    "Осы орындармен жоспарлауды жалғастыру",
+                    "Request this trip · chat with our team",
+                    "Отправить заявку и открыть чат",
+                    "Өтінім жіберу және чат ашу",
                   )}
                 </Link>
+              </p>
+              <p className="hub-caption">
+                {t(
+                  lang,
+                  "No card or account needed for a request. Agree the final quote and payment with your manager.",
+                  "Заявка без карты и регистрации. Итоговую цену и оплату согласуйте с менеджером.",
+                  "Өтінімге карта не тіркелгі қажет емес. Баға мен төлемді менеджермен келісіңіз.",
+                )}
               </p>
               {draft.startDate && guides && (
                 <div className="tour-guides">
@@ -730,7 +738,7 @@ export function TourBuilder({
                       });
                       if (!r.ok) return setBookingError(r.error);
                       localStorage.removeItem(DRAFT_KEY);
-                      router.push(`/bookings/${r.id}`);
+                      router.push(`/bookings/${r.id}#conversation`);
                     });
                   }}
                 >

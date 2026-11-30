@@ -3438,3 +3438,5 @@ textarea:focus-visible {
   padding-left: 20px;
   line-height: 1.9;
 }
+
+.booking-thread{max-height:32rem;overflow:auto;display:grid;gap:12px;margin:20px 0;padding:4px}.booking-message{padding:16px;border-radius:16px;border:1px solid var(--line,#d9dfdf);max-width:92%;overflow-wrap:anywhere}.booking-message p{white-space:pre-wrap}.booking-message-team{background:var(--cream,#f4efe6);color:#1f3a4d;justify-self:start}.booking-message-client{justify-self:end}.booking-message time{font-size:.85rem;opacity:.8}.booking-conversation textarea{display:block;width:100%;margin-top:8px}.booking-conversation form>.button{margin:8px 8px 0 0}.booking-conversation{scroll-margin-top:90px}.booking-conversation label{display:block;font-weight:600}.assistant-panel .platform-panel-title{flex-wrap:wrap}.assistant-panel .platform-panel-title h2{font-size:1.35rem}

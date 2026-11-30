@@ -1,10 +1,20 @@
 "use server";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { manualPlace, manualPlaceSchema } from "@/lib/places/manual";
+import { uniqueSlug } from "@/lib/places/slug";
+import { slugTaken } from "@/lib/places/store";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { authorize } from "@/lib/auth/session";
-import { recordAudit } from "@/lib/audit";
-import { currencySchema, itemSchema, slugSchema, type CatalogItem } from "@/lib/hub/types";
+import { recordAudit, auditQuery, auditContext } from "@/lib/audit";
+import { database } from "@/lib/db";
+import {
+  currencySchema,
+  itemSchema,
+  slugSchema,
+  type CatalogItem,
+} from "@/lib/hub/types";
 import { HttpError } from "@/lib/hub/security";
 import { back, failure, isRedirect, parseForm } from "@/lib/admin/form";
 import { provider } from "@/lib/places/providers";
@@ -23,21 +33,61 @@ import type { PlaceSearchResult } from "@/lib/places/types";
 import { parsePhotos } from "@/lib/places/photos";
 import { uploadImage } from "@/lib/uploads";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
-const fail = (error: unknown): { ok: false; error: string } => ({ ok: false, error: failure(error) });
+export type ActionResult<T> =
+  { ok: true; data: T } | { ok: false; error: string };
+const fail = (error: unknown): { ok: false; error: string } => ({
+  ok: false,
+  error: failure(error),
+});
+
+export async function createManualPlace(formData: FormData) {
+  let id = "";
+  try {
+    const actor = await authorize("places.write");
+    const f = parseForm(manualPlaceSchema, formData);
+    id = `place-${randomUUID()}`;
+    const slug = await uniqueSlug(f.name, (s) => slugTaken(s, id));
+    const item = manualPlace(f, id, slug);
+    const sql = database();
+    await sql.transaction([
+      sql`INSERT INTO hub_catalog(id,data,status,owner_edited) VALUES(${item.id},${JSON.stringify(item)}::jsonb,'pending',true)`,
+      auditQuery(actor, await auditContext(), "place.create.manual", id, {
+        name: item.name,
+      }),
+    ]);
+    revalidatePath("/admin/places");
+  } catch (e) {
+    if (isRedirect(e)) throw e;
+    back("/admin/places/new", failure(e), "bad");
+  }
+  redirect(
+    `/admin/places/${id}?notice=${encodeURIComponent("Draft created. Add photos, hours and prices, then publish when ready.")}`,
+  );
+}
 
 const searchInput = z.object({
   query: z.string().trim().min(2, "Type at least 2 characters").max(120),
   provider: z.enum(["osm", "opentripmap", "wikipedia"]),
 });
 
-export async function searchPlaces(input: z.input<typeof searchInput>): Promise<ActionResult<PlaceSearchResult[]>> {
+export async function searchPlaces(
+  input: z.input<typeof searchInput>,
+): Promise<ActionResult<PlaceSearchResult[]>> {
   try {
     await authorize("places.import");
     const q = searchInput.parse(input);
     const results = await provider(q.provider).search(q.query);
-    const existing = await existingExternalIds(q.provider, results.map((r) => r.externalId));
-    return { ok: true, data: results.map((r) => ({ ...r, existingId: existing.get(r.externalId) })) };
+    const existing = await existingExternalIds(
+      q.provider,
+      results.map((r) => r.externalId),
+    );
+    return {
+      ok: true,
+      data: results.map((r) => ({
+        ...r,
+        existingId: existing.get(r.externalId),
+      })),
+    };
   } catch (error) {
     return fail(error);
   }
@@ -48,7 +98,9 @@ const importInput = z.object({
   externalId: z.string().trim().min(1).max(300),
 });
 
-export async function importPlace(input: z.input<typeof importInput>): Promise<ActionResult<{ id: string }>> {
+export async function importPlace(
+  input: z.input<typeof importInput>,
+): Promise<ActionResult<{ id: string }>> {
   let id: string;
   try {
     const actor = await authorize("places.import");
@@ -58,7 +110,11 @@ export async function importPlace(input: z.input<typeof importInput>): Promise<A
     const imp = await provider(q.provider).details(q.externalId);
     const item = await draftFromImport(imp);
     await insertPlace(item);
-    await recordAudit(actor, "place.import", item.id, { provider: q.provider, externalId: q.externalId, name: item.name });
+    await recordAudit(actor, "place.import", item.id, {
+      provider: q.provider,
+      externalId: q.externalId,
+      name: item.name,
+    });
     id = item.id;
   } catch (error) {
     return fail(error);
@@ -75,8 +131,13 @@ export async function generateDescription(
     const actor = await authorize("places.ai");
     const item = await getPlace(z.string().max(120).parse(placeId));
     if (!item) throw new HttpError(404, "Place not found.");
-    const draft = await draftDescription(item, z.string().max(1500).parse(notes));
-    await recordAudit(actor, "place.ai.describe", item.id, { model: GROQ_MODEL });
+    const draft = await draftDescription(
+      item,
+      z.string().max(1500).parse(notes),
+    );
+    await recordAudit(actor, "place.ai.describe", item.id, {
+      model: GROQ_MODEL,
+    });
     return { ok: true, data: draft };
   } catch (error) {
     return fail(error);
@@ -84,7 +145,9 @@ export async function generateDescription(
 }
 
 const tenge = z.coerce.number().min(0).max(10_000_000);
-const optionalTenge = z.union([z.literal(""), tenge]).transform((v) => (v === "" ? undefined : v));
+const optionalTenge = z
+  .union([z.literal(""), tenge])
+  .transform((v) => (v === "" ? undefined : v));
 const placeForm = z.object({
   id: z.string().max(120),
   name: z.string().trim().min(1, "Name is required").max(180),
@@ -136,13 +199,19 @@ export async function savePlace(formData: FormData) {
       const min = f.priceType === "free" ? 0 : f.priceMin;
       const max = f.priceType === "free" ? 0 : (f.priceMax ?? f.priceMin);
       if (min === undefined || max === undefined)
-        throw new HttpError(400, "Enter a minimum price, or choose “Price not found”.");
-      if (!f.priceSourceUrl) throw new HttpError(400, "Add the URL where this price is published.");
+        throw new HttpError(
+          400,
+          "Enter a minimum price, or choose “Price not found”.",
+        );
+      if (!f.priceSourceUrl)
+        throw new HttpError(400, "Add the URL where this price is published.");
       price = {
         type: f.priceType,
         min: Math.round(min * 100),
         max: Math.round(max * 100),
-        ...(f.priceChild !== undefined ? { child: Math.round(f.priceChild * 100) } : {}),
+        ...(f.priceChild !== undefined
+          ? { child: Math.round(f.priceChild * 100) }
+          : {}),
         currency: f.priceCurrency,
         source: f.priceSource,
         updatedAt: new Date().toISOString(),
@@ -179,7 +248,12 @@ export async function savePlace(formData: FormData) {
       image: photos[0]?.url || "",
       alt: photos[0]?.alt || current.alt,
       imageCredit: photos[0]?.author
-        ? { author: photos[0].author, sourceUrl: photos[0].sourceUrl, licence: photos[0].licence, licenceUrl: photos[0].licenceUrl }
+        ? {
+            author: photos[0].author,
+            sourceUrl: photos[0].sourceUrl,
+            licence: photos[0].licence,
+            licenceUrl: photos[0].licenceUrl,
+          }
         : current.imageCredit,
       price,
       priceStatus: f.priceStatus,
@@ -208,14 +282,21 @@ export async function removePlace(formData: FormData) {
   try {
     const actor = await authorize("places.delete");
     outcome = await deletePlace(id);
-    await recordAudit(actor, outcome === "deleted" ? "place.delete" : "place.hide", id);
+    await recordAudit(
+      actor,
+      outcome === "deleted" ? "place.delete" : "place.hide",
+      id,
+    );
   } catch (error) {
     if (isRedirect(error)) throw error;
     back(`/admin/places/${encodeURIComponent(id)}`, failure(error), "bad");
   }
   revalidatePath("/admin/places");
   if (outcome === "hidden")
-    back("/admin/places", "This place is used by bookings or inventory, so it was hidden instead of deleted.");
+    back(
+      "/admin/places",
+      "This place is used by bookings or inventory, so it was hidden instead of deleted.",
+    );
   redirect("/admin/places?notice=Place%20deleted.");
 }
 
@@ -226,17 +307,39 @@ const photoMeta = z.object({
 });
 
 /** Uploads one photo (Vercel Blob) and appends it to the place gallery. */
-export async function uploadPlacePhoto(formData: FormData): Promise<ActionResult<{ url: string }>> {
+export async function uploadPlacePhoto(
+  formData: FormData,
+): Promise<ActionResult<{ url: string }>> {
   try {
     const actor = await authorize("places.write");
-    const meta = photoMeta.parse({ id: formData.get("id"), alt: formData.get("alt") ?? "", author: formData.get("author") ?? "" });
+    const meta = photoMeta.parse({
+      id: formData.get("id"),
+      alt: formData.get("alt") ?? "",
+      author: formData.get("author") ?? "",
+    });
     const item = await getPlace(meta.id);
     if (!item) throw new HttpError(404, "Place not found.");
-    if (item.photos.length >= 24) throw new HttpError(400, "A place can have up to 24 photos.");
+    if (item.photos.length >= 24)
+      throw new HttpError(400, "A place can have up to 24 photos.");
     const url = await uploadImage(formData.get("file"), "places");
-    const photo = { url, alt: meta.alt || item.name, author: meta.author || "Almaty, with love", sourceUrl: "", licence: "All rights reserved", licenceUrl: "", provider: "upload" as const };
+    const photo = {
+      url,
+      alt: meta.alt || item.name,
+      author: meta.author || "Almaty, with love",
+      sourceUrl: "",
+      licence: "All rights reserved",
+      licenceUrl: "",
+      provider: "upload" as const,
+    };
     const photos = [...item.photos, photo];
-    await updatePlace(itemSchema.parse({ ...item, photos, image: photos[0].url, alt: photos[0].alt }));
+    await updatePlace(
+      itemSchema.parse({
+        ...item,
+        photos,
+        image: photos[0].url,
+        alt: photos[0].alt,
+      }),
+    );
     await recordAudit(actor, "place.photo.upload", item.id, { url });
     revalidatePath(`/admin/places/${encodeURIComponent(item.id)}`);
     revalidatePath(`/places/${item.slug || item.id}`);

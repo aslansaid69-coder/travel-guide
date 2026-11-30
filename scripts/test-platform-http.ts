@@ -52,6 +52,9 @@ try {
     "public and client-shell routes render with a main landmark and no private fixture data",
   );
   for (const path of [
+    "/admin/requests",
+    "/admin/places/new",
+    "/admin/payments/offline",
     "/admin/research",
     "/admin/guides",
     "/admin/payments",
@@ -76,6 +79,12 @@ try {
     );
   }
   check("private administration APIs reject anonymous requests");
+  const chatResponse = await fetch(
+    base + "/api/bookings/tb_anonymoustest/messages",
+  );
+  assert.equal(chatResponse.status, 401);
+  assert.equal(chatResponse.headers.get("cache-control"), "no-store");
+  check("booking conversations require login and cannot be cached");
   assert.equal((await fetch(base + "/api/platform/booking/" + id)).status, 403);
   const privateResponse = await fetch(base + "/api/platform/booking/" + id, {
     headers: { "X-Plan-Key": p.editToken },
