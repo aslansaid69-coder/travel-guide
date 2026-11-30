@@ -39,7 +39,7 @@ After adding or changing a variable: Vercel → Deployments → ⋯ → Redeploy
 
 Nothing to do by hand. Every production deploy runs `npm run vercel-build`, which applies new files in
 `migrations/` before building. If the database can't be reached, the deploy fails and the old version keeps serving.
-To check: Neon console → SQL editor → `SELECT name FROM schema_migrations ORDER BY name;` (last should be `012-review-photos.sql`).
+To check: Neon console → SQL editor → `SELECT name FROM schema_migrations ORDER BY name;` (last should be `013-seed-geography.sql`).
 
 Manual run (only if ever needed), from a computer with the repo:
 
