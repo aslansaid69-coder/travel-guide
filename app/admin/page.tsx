@@ -117,7 +117,7 @@ export default async function Dashboard() {
       ok: true,
     },
     {
-      label: `Optional card checkout (${pay.label}${pay.configured() && pay.testMode() ? ", test mode" : ""})`,
+      label: `Online checkout: ${pay.label}${pay.configured() ? (pay.testMode() ? " (test mode)" : " (live)") : " — add PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET"}`,
       ok: pay.configured(),
     },
     {

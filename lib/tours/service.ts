@@ -317,7 +317,8 @@ export async function createBooking(
   const id = `tb_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
   // A short hold only protects a chosen guide's calendar while paying by card.
   // Paying by Kaspi/bank transfer takes longer, and with no guide chosen there is no calendar to protect.
-  const holdMinutes = input.guideId && paymentProvider().configured() ? 45 : 72 * 60;
+  // With a guide and online payment the guide is held for a day; transfers need longer.
+  const holdMinutes = input.guideId && paymentProvider().configured() ? 24 * 60 : 72 * 60;
   const sql = database();
   await sql.transaction([
     sql`INSERT INTO tour_bookings(id,user_id,email,contact,place_ids,adults,children,start_date,end_date,days,guide_id,estimate,currency,estimate_min_minor,estimate_max_minor,amount_due_minor,status,notes,language,expires_at)

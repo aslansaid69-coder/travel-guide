@@ -44,7 +44,27 @@ After adding or changing a variable: Vercel → Deployments → ⋯ → Redeploy
 3. When the money arrives, open Admin → Bookings → the booking → **Mark as paid** (owner only; method, amount, reference).
    The booking turns Paid, the traveller gets an email, and the payment appears in Admin → Payments.
 
-Card checkout (optional): Stripe does not accept businesses registered in Kazakhstan, so live card payments need a
+## PayPal checkout (no monthly fee, sandbox free)
+
+1. Go to developer.paypal.com, log in with your PayPal **Business** account → Apps & Credentials → *Sandbox* →
+   Create App. Copy the **Client ID** and **Secret**.
+2. Vercel → Project → Settings → Environment Variables: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`
+   (leave `PAYPAL_ENV` empty = sandbox). Redeploy.
+3. The booking page now shows a yellow **Pay with PayPal or card** button (and still your Kaspi details if you saved them).
+   PayPal has no tenge: the prepayment is converted to USD (or `PAYPAL_CURRENCY`) at the official National Bank of
+   Kazakhstan rate and the buyer sees the amount before paying. When they come back, the site captures the payment and the
+   booking turns **Paid** automatically. Refunds from Admin → Bookings go back through PayPal.
+4. Test with a sandbox *buyer* account (developer.paypal.com → Sandbox accounts). No real money moves.
+5. Real money: create a *Live* app, put its keys in Vercel and set `PAYPAL_ENV=live` and `PAYMENTS_LIVE=true`.
+6. Optional backup: developer.paypal.com → your app → Webhooks → add
+   `https://<your site>/api/payments/paypal/webhook` with *Checkout order approved* and *Payment capture completed*.
+   It confirms payments of buyers who close the tab before returning to the site.
+
+Costs: no setup or monthly fee, but PayPal keeps a percentage of every payment you receive (see PayPal's fee page for
+Kazakhstan). Check first that your Kazakhstan PayPal account can **receive** and withdraw money — for many years
+Kazakhstan accounts could only send. If it can't, keep the free Kaspi/bank transfer flow above.
+
+Card checkout via Stripe (optional): Stripe does not accept businesses registered in Kazakhstan, so live card payments need a
 foreign company or a local acquirer (Kaspi Pay / bank e-commerce), which charge per payment. Stripe **test mode**
 (free) only demonstrates the flow; no real money moves.
 
