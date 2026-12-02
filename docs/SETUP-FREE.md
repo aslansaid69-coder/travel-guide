@@ -36,6 +36,18 @@ Without Stripe keys the booking page says online payment is not configured.
 
 After adding or changing a variable: Vercel → Deployments → ⋯ → Redeploy.
 
+## Payments without any payment API (free, works today)
+
+1. Admin → Payments → **Offline payment instructions**: paste your Kaspi number / bank details (IBAN, recipient).
+2. A traveller builds a tour and books it (a guide is optional; the team assigns one). The booking page shows the
+   prepayment amount, your details and a reference (the booking number). The booking is held for 3 days.
+3. When the money arrives, open Admin → Bookings → the booking → **Mark as paid** (owner only; method, amount, reference).
+   The booking turns Paid, the traveller gets an email, and the payment appears in Admin → Payments.
+
+Card checkout (optional): Stripe does not accept businesses registered in Kazakhstan, so live card payments need a
+foreign company or a local acquirer (Kaspi Pay / bank e-commerce), which charge per payment. Stripe **test mode**
+(free) only demonstrates the flow; no real money moves.
+
 ## 2. Database migrations on production
 
 Nothing to do by hand. Every production deploy runs `npm run vercel-build`, which applies new files in

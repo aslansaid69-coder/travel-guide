@@ -38,12 +38,24 @@ test("invalid dates, unsafe source URLs, and reversed dates are rejected", () =>
   ])
     assert.equal(normalizeEvent({ ...valid, ...patch }), null);
 });
-test("unlicensed remote images fall back to the licensed local image", () => {
-  assert.equal(
-    normalizeEvent({ ...valid, image: "https://other-site.example/poster.jpg" })
-      ?.image,
-    "/images/kok-tobe.jpg",
-  );
+test("unlicensed remote images fall back to venue photo or event-type artwork", () => {
+  const remote = normalizeEvent({ ...valid, image: "https://other-site.example/poster.jpg" })?.image ?? "";
+  assert.match(remote, /^\/images\/(events\/[a-z]+-[1-3]\.webp|[a-z-]+\.jpg)$/);
+  assert.notEqual(remote, "https://other-site.example/poster.jpg");
+});
+test("events get honest, varied pictures: venue photo when known, artwork by type", () => {
+  const ev = (title: string, category: string, place = "Almaty", extra = {}) =>
+    normalizeEvent({ ...valid, title, category, place, image: "/images/panfilov.jpg", imageAlt: "Almaty city scenery, not an event photograph", ...extra });
+  assert.match(ev("Stand-up night", "Comedy")?.image ?? "", /^\/images\/events\/comedy-[1-3]\.webp$/);
+  assert.match(ev("Jazz evening", "Music")?.image ?? "", /^\/images\/events\/music-[1-3]\.webp$/);
+  assert.match(ev("Swan Lake", "Theatre")?.image ?? "", /^\/images\/events\/theatre-[1-3]\.webp$/);
+  assert.match(ev("Hockey match", "Local events")?.image ?? "", /^\/images\/events\/sport-[1-3]\.webp$/);
+  const medeu = ev("Ice disco", "Local events", "Medeu skating rink");
+  assert.equal(medeu?.image, "/images/medeu.jpg");
+  assert.equal(medeu?.imageLabel, "Venue: Medeu");
+  assert.match(ev("Something else", "Local events")?.image ?? "", /^\/images\/events\/local-[1-3]\.webp$/);
+  // A real, owner-approved local photo is kept.
+  assert.equal(ev("Gala", "Music", "Almaty", { image: "/images/hero.jpg", imageAlt: "Gala hall" })?.image, "/images/hero.jpg");
 });
 test("RSS publication date never becomes an event date", () => {
   const rss =

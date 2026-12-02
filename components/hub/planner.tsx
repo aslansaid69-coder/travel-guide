@@ -597,6 +597,10 @@ export function Planner({ initial, id }: { initial?: Plan; id?: string }) {
         <h1>{t("Create your itinerary")}</h1>
         <p>{t("Start with four quick choices, or make a blank canvas.")}</p>
         <p className="hub-caption">
+          {t("This page sends a custom request to our team. For an instant price and booking, use")}{" "}
+          <a href="/build">{t("Build a tour")} →</a>
+        </p>
+        <p className="hub-caption">
           {t("No account needed to save and share.")}
         </p>
       </div>

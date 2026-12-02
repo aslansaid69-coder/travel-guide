@@ -94,5 +94,101 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Charyn_Canyon,_Kazakhstan_03.jpg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Charyn_Canyon%2C_Kazakhstan_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "kolsai",
+    "file": "/images/places/kolsai.jpg",
+    "title": "Kolsay Lake.jpeg",
+    "alt": "Lower Kolsai Lake surrounded by spruce-covered mountain slopes",
+    "author": "Нұрлан Рахымжанов (Kazakh Wikipedia)",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kolsay_Lake.jpeg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Kolsay_Lake.jpeg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "kaindy",
+    "file": "/images/places/kaindy.jpg",
+    "title": "Kaindy lake south-east Kazakhstan.jpg",
+    "alt": "Drowned spruce trunks rising from the turquoise water of Lake Kaindy",
+    "author": "Jonas Satkauskas",
+    "license": "Attribution",
+    "licenseUrl": "",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kaindy_lake_south-east_Kazakhstan.jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Kaindy_lake_south-east_Kazakhstan.jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "altyn-emel",
+    "file": "/images/places/altyn-emel.jpg",
+    "title": "Altynemel landscape.jpg",
+    "alt": "Striped red and white Aktau mountains in Altyn-Emel National Park",
+    "author": "Kalpak Travel",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Altynemel_landscape.jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Altynemel_landscape.jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "tamgaly",
+    "file": "/images/places/tamgaly.jpg",
+    "title": "Tanbaly.jpg",
+    "alt": "Rock surfaces with ancient petroglyphs at Tamgaly",
+    "author": "Jonas Satkauskas",
+    "license": "Attribution",
+    "licenseUrl": "",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tanbaly.jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Tanbaly.jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "central-museum",
+    "file": "/images/places/central-museum.jpg",
+    "title": "Kazakhstan State Museum.jpg",
+    "alt": "Blue-domed building of the Central State Museum of Kazakhstan",
+    "author": "Dauren Nabijan",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kazakhstan_State_Museum.jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Kazakhstan_State_Museum.jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "kasteyev",
+    "file": "/images/places/kasteyev.jpg",
+    "title": "Rooms of State Museum of Arts, Almaty 03.jpg",
+    "alt": "Paintings in a gallery hall of the Kasteyev State Museum of Arts",
+    "author": "Davide Mauro",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rooms_of_State_Museum_of_Arts,_Almaty_03.jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Rooms_of_State_Museum_of_Arts,_Almaty_03.jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "first-president-park",
+    "file": "/images/places/first-president-park.jpg",
+    "title": "Bostandyk District, Almaty, Kazakhstan - panoramio - Anton Yefimov (6).jpg",
+    "alt": "Entrance colonnade of First President's Park with snowy mountains behind",
+    "author": "Anton Yefimov",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bostandyk_District,_Almaty,_Kazakhstan_-_panoramio_-_Anton_Yefimov_(6).jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Bostandyk_District,_Almaty,_Kazakhstan_-_panoramio_-_Anton_Yefimov_(6).jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
+  },
+  {
+    "id": "republic-square",
+    "file": "/images/places/republic-square.jpg",
+    "title": "Republic Square, Almaty 1.jpg",
+    "alt": "Republic Square with the Independence Monument and mountains behind",
+    "author": "mibuchat",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Republic_Square,_Almaty_1.jpg",
+    "originalUrl": "https://commons.wikimedia.org/wiki/File:Republic_Square,_Almaty_1.jpg",
+    "changes": "Resized and JPEG-compressed; displayed with responsive cropping."
   }
 ]

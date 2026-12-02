@@ -80,9 +80,14 @@ export function normalizeEvent(value: unknown): TravelEvent | null {
   )
     return null;
   // Only bundled, licensed images render automatically. Add approved assets locally first.
+  // Generic "city scenery" placeholders are replaced by venue photos or event-type artwork.
+  const placeholder =
+    typeof e.imageAlt === "string" && /not an? [\w-]+ photograph/i.test(e.imageAlt);
   const localImage =
+    !placeholder &&
     typeof e.image === "string" &&
-    /^\/images\/[\w-]+\.(jpg|png|webp)$/.test(e.image);
+    /^\/images\/[\w/-]+\.(jpg|png|webp)$/.test(e.image);
+  const art = eventArt(String(e.category), String(e.title), String(e.place), typeof e.titleRu === "string" ? e.titleRu : "");
   return {
     id: e.id as string,
     title: e.title as string,
@@ -102,13 +107,11 @@ export function normalizeEvent(value: unknown): TravelEvent | null {
     dateOnly: e.dateOnly === true || e.startDate.length === 10,
     sourceUrl: e.sourceUrl,
     sourceName: e.sourceName as string,
-    image: localImage ? (e.image as string) : "/images/kok-tobe.jpg",
+    image: localImage ? (e.image as string) : art.image,
     imageAlt:
-      localImage && typeof e.imageAlt === "string"
-        ? e.imageAlt
-        : "Almaty city scenery; editorial image, not an event photograph",
+      localImage && typeof e.imageAlt === "string" ? e.imageAlt : art.imageAlt,
     imageLabel:
-      typeof e.imageLabel === "string" ? e.imageLabel : "Almaty city scenery",
+      localImage && typeof e.imageLabel === "string" ? e.imageLabel : art.imageLabel,
     verifiedAt: typeof e.verifiedAt === "string" ? e.verifiedAt : undefined,
   };
 }
@@ -217,4 +220,35 @@ export async function fetchEventSources(
     warnings,
     fetchedAt: new Date().toISOString(),
   };
+}
+
+const VENUES: { re: RegExp; image: string; name: string }[] = [
+  { re: /medeu|медеу|медеу/i, image: "/images/medeu.jpg", name: "Medeu" },
+  { re: /shymbulak|chimbulak|шымбулак|чимбулак|шымбұлақ/i, image: "/images/shymbulak.jpg", name: "Shymbulak" },
+  { re: /kok[\s-]?tobe|кок[\s-]?тобе|көктөбе/i, image: "/images/kok-tobe.jpg", name: "Kok-Tobe" },
+  { re: /green bazaar|зел[её]ный базар|көк базар/i, image: "/images/bazaar.jpg", name: "Green Bazaar" },
+];
+const KINDS: { kind: string; re: RegExp; label: string }[] = [
+  { kind: "comedy", re: /comedy|stand.?up|стендап|юмор|комеди/i, label: "Comedy night" },
+  { kind: "theatre", re: /theat|театр|спектакл|опер|балет|ballet|opera|musical|мюзикл/i, label: "Theatre" },
+  { kind: "music", re: /music|concert|festival|jazz|dj|концерт|фестивал|музык|джаз|рок|orchestra|оркестр/i, label: "Music" },
+  { kind: "exhibition", re: /exhibit|museum|gallery|art|выставк|музе|галере|арт/i, label: "Exhibition" },
+  { kind: "sport", re: /sport|match|marathon|race|hockey|football|ski|спорт|матч|марафон|забег|хоккей|футбол|турнир/i, label: "Sport" },
+  { kind: "kids", re: /kids|children|family|детск|дет[еи]й|семейн|мастер-класс/i, label: "Family & kids" },
+];
+/** A picture that is honest about what it is: the real venue when known, otherwise event-type artwork. */
+export function eventArt(category: string, title: string, place: string, titleRu = "") {
+  const where = `${place} ${title} ${titleRu}`;
+  const venue = VENUES.find((v) => v.re.test(where));
+  if (venue)
+    return { image: venue.image, imageAlt: `${venue.name}, the event venue (not an event photograph)`, imageLabel: `Venue: ${venue.name}` };
+  const text = `${category} ${title} ${titleRu}`;
+  const k = KINDS.find((x) => x.re.test(text));
+  // Three colour variants per type so a week of concerts doesn't look identical.
+  let h = 0;
+  for (const c of title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const v = (h % 3) + 1;
+  return k
+    ? { image: `/images/events/${k.kind}-${v}.webp`, imageAlt: `${k.label} illustration`, imageLabel: k.label }
+    : { image: `/images/events/local-${v}.webp`, imageAlt: "Almaty event illustration", imageLabel: "Local event" };
 }

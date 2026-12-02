@@ -84,10 +84,15 @@ export function RouteMap({
         map.fitBounds(L.latLngBounds(latlngs), {
           padding: [30, 30],
           maxZoom: 14,
+          // No animation: the map is rebuilt whenever the route changes, and removing it
+          // mid-animation throws "_leaflet_pos" errors.
+          animate: false,
         });
     })();
     return () => {
       disposed = true;
+      map?.stop();
+      map?.off();
       map?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures every coordinate that matters

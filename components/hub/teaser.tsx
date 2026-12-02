@@ -22,8 +22,8 @@ export async function HubTeaser() {
                 "Build a day around what you love, check the weather, and let our team help with the details."}
             </T>
           </p>
-          <a className="button button-accent" href="/plan">
-            <T>Start planning</T>
+          <a className="button button-accent" href="/build">
+            <T ru="Собрать тур">Build a tour</T>
             <ArrowUpRight size={18} />
           </a>
           <a className="hub-teaser-secondary" href="/explore">

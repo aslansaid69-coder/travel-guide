@@ -21,8 +21,9 @@ export async function getEvents() {
     return {
       events: visibleEvents([
         ...records,
-        ...(automatic?.data || []),
-        ...(snapshot?.data || fallback),
+        // Re-normalize stored snapshots so picture/label fixes apply without waiting for the next refresh.
+        ...(automatic?.data || []).map(normalizeEvent).filter((e): e is TravelEvent => !!e),
+        ...(snapshot?.data || fallback).map(normalizeEvent).filter((e): e is TravelEvent => !!e),
       ]).slice(0, 24),
       fetchedAt: automatic?.lastSuccess || snapshot?.lastSuccess || null,
       warnings:

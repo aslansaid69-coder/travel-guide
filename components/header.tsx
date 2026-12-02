@@ -68,9 +68,6 @@ export function Header() {
           <Link href="/build" onClick={() => setOpen(false)}>
             <T ru="Собрать тур">Build a tour</T>
           </Link>
-          <a href="/plan" onClick={() => setOpen(false)}>
-            <T>Plan your trip</T>
-          </a>
           <a href="/explore" onClick={() => setOpen(false)}>
             <T>Explore</T>
           </a>

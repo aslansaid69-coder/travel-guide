@@ -165,9 +165,6 @@ export function structuredEvents(
       sourceName: "Sxodim",
       sourceUrl: url,
       verifiedAt: now.toISOString(),
-      image: "/images/panfilov.jpg",
-      imageAlt: "Almaty city scenery, not an event photograph",
-      imageLabel: "Almaty city scenery",
     });
     if (normalized) out.push(normalized);
   };

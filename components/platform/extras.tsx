@@ -61,7 +61,7 @@ export function Deals() {
               Until {new Date(d.ends_at).toLocaleDateString()}. Request the
               advertised discount in your final quote.
             </p>
-            <a className="button button-accent" href={`/plan?add=${d.item_id}`}>
+            <a className="button button-accent" href={`/build?add=${encodeURIComponent(d.item_id)}`}>
               Request this experience
             </a>
           </article>
