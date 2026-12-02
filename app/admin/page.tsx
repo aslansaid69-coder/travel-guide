@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { database } from "@/lib/db";
-import { aiConfigured } from "@/lib/ai/groq";
+import { aiConfigured, aiLabel } from "@/lib/ai/groq";
 import { paymentProvider } from "@/lib/payments";
 import { configuredProviders } from "@/lib/places/providers";
 import {
@@ -108,7 +108,7 @@ export default async function Dashboard() {
     },
     {
       label: aiConfigured()
-        ? "Optional free AI available"
+        ? `Free AI on: ${aiLabel()}`
         : "Almaty with Love bot (no API key)",
       ok: true,
     },

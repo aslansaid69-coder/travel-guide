@@ -112,7 +112,7 @@ export function PlaceEditor({
             type="button"
             className="admin-button"
             disabled={!aiConfigured || generating}
-            title={aiConfigured ? "" : "Set GROQ_API_KEY to enable"}
+            title={aiConfigured ? "" : "Add a free GROQ_API_KEY or GEMINI_API_KEY to enable"}
             onClick={() => {
               setAiError("");
               start(async () => {
@@ -130,7 +130,7 @@ export function PlaceEditor({
           >
             {generating ? "Writing…" : "✨ Generate description (EN/RU/KZ)"}
           </button>
-          {!aiConfigured && <span className="admin-muted">AI is off: add the free GROQ_API_KEY in Vercel.</span>}
+          {!aiConfigured && <span className="admin-muted">AI is off: add a free GROQ_API_KEY or GEMINI_API_KEY in Vercel.</span>}
         </div>
         {aiError && (
           <p className="admin-notice" data-tone="bad" role="alert">

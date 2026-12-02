@@ -10,6 +10,8 @@ import type { AddressInfo } from "node:net";
 type Body = { model: string; messages: { role: string; content: string }[] };
 const requests: Body[] = [];
 let status = 200;
+/** Fake Gemini: the first configured model is "retired" (404); the fallback model answers. */
+const geminiStatus = (model: string) => (model === "gemini-retired" ? 404 : 200);
 
 async function readBody(req: IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -17,8 +19,9 @@ async function readBody(req: IncomingMessage) {
   return JSON.parse(Buffer.concat(chunks).toString()) as Body;
 }
 const server = createServer(async (req, res) => {
-  requests.push(await readBody(req));
-  res.writeHead(status, { "content-type": "application/json" });
+  const b = await readBody(req);
+  requests.push(b);
+  res.writeHead(b.model.startsWith("gemini") ? geminiStatus(b.model) : status, { "content-type": "application/json" });
   res.end(JSON.stringify({ choices: [{ message: { content: reply } }], usage: { prompt_tokens: 50, completion_tokens: 9 } }));
 });
 
@@ -45,7 +48,7 @@ test("AI answer is grounded in our places and the estimate engine", async () => 
   status = 200;
   const d = done(await collect("How much is Kok Tobe for 3 people?"));
   assert.match(d.text, /Kok Tobe/);
-  assert.ok(d.tools.includes("estimate") && d.tools.includes("groq"));
+  assert.ok(d.tools.includes("estimate") && d.tools.includes("groq") && d.tools.includes("ai"));
   const system = requests.at(-1)!.messages[0].content;
   assert.match(system, /"id":"kok-tobe"/, "matching place sent as DATA");
   assert.match(system, /"travellers":3/, "estimate for the stated group size");
@@ -104,4 +107,25 @@ test("admin teaches an answer: question closes and the bot uses it in every lang
   const ru = done(await collect("Где взять сноуборд?", "ru", "bot"));
   assert.match(ru.text, /прокат на Шымбулаке/);
   await assert.rejects(saveKnowledge({ question: "Empty?", answerEn: "" }, "it-admin"), /at least one language/);
+});
+
+test("Google Gemini key: answers alone, and takes over when Groq hits its free limit", async () => {
+  const base = process.env.GROQ_BASE_URL;
+  process.env.GEMINI_BASE_URL = base;
+  process.env.GEMINI_MODEL = "gemini-retired";
+  delete process.env.GROQ_API_KEY;
+  process.env.GOOGLE_API_KEY = "test-google-key";
+  status = 200;
+  reply = "Kok Tobe is lovely at sunset. Approximate price only.";
+  let d = done(await collect("How much is Kok Tobe for 2 people?"));
+  assert.ok(d.tools.includes("gemini") && d.tools.includes("ai"), d.tools.join());
+  assert.equal(requests.at(-1)!.model, "gemini-flash-latest", "a retired model falls through to the next one");
+  process.env.GROQ_API_KEY = "test-key";
+  status = 429;
+  d = done(await collect("How much is Kok Tobe for 2 people?"));
+  assert.ok(d.tools.includes("gemini"), "Groq limit → Gemini answers");
+  delete process.env.GOOGLE_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  delete process.env.GEMINI_MODEL;
+  status = 200;
 });

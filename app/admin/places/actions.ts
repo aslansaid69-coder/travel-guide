@@ -28,7 +28,7 @@ import {
   updatePlace,
 } from "@/lib/places/store";
 import { draftDescription, type GeneratedDescription } from "@/lib/ai/describe";
-import { GROQ_MODEL } from "@/lib/ai/groq";
+import { aiLabel } from "@/lib/ai/groq";
 import type { PlaceSearchResult } from "@/lib/places/types";
 import { parsePhotos } from "@/lib/places/photos";
 import { uploadImage } from "@/lib/uploads";
@@ -136,7 +136,7 @@ export async function generateDescription(
       z.string().max(1500).parse(notes),
     );
     await recordAudit(actor, "place.ai.describe", item.id, {
-      model: GROQ_MODEL,
+      model: aiLabel(),
     });
     return { ok: true, data: draft };
   } catch (error) {
