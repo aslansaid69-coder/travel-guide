@@ -77,7 +77,7 @@ export default async function Dashboard() {
     ),
     safe(
       () =>
-        sql`SELECT count(*) FILTER (WHERE created_at > date_trunc('day', now()))::int AS today FROM assistant_messages WHERE role='user'`,
+        sql`SELECT (SELECT count(*) FROM assistant_messages WHERE role='user' AND created_at > date_trunc('day', now()))::int AS today, (SELECT count(*) FROM assistant_unanswered WHERE status='open')::int AS unanswered`,
       [] as Row[],
     ),
     safe(
@@ -222,9 +222,12 @@ export default async function Dashboard() {
             {Number(places[0]?.unpriced || 0)} without a price
           </span>
         </Link>
-        <Link href="/admin/assistant" className="admin-card admin-stat">
-          <span>Assistant questions today</span>
+        <Link href="/admin/bot-training" className="admin-card admin-stat">
+          <span>Bot questions today</span>
           <strong>{Number(assistant[0]?.today || 0)}</strong>
+          <span>
+            {Number(assistant[0]?.unanswered || 0)} without an answer → teach the bot
+          </span>
         </Link>
       </div>
       <div className="admin-two">

@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   SlidersHorizontal,
   Bot,
+  GraduationCap,
   ShieldCheck,
   ScrollText,
   Inbox,
@@ -79,6 +80,12 @@ const links: {
     label: "Assistant",
     icon: Bot,
     permission: "assistant.conversations",
+  },
+  {
+    href: "/admin/bot-training",
+    label: "Train the bot",
+    icon: GraduationCap,
+    permission: "assistant.train",
   },
   {
     href: "/admin/users",

@@ -1,5 +1,7 @@
 import "server-only";
 import { freshKnowledge } from "./knowledge";
+import { activeKnowledge, knowledgeForPlaces, recordUnanswered } from "./teach-store";
+import { answerIn, matchKnowledge, NO_INFO, NO_INFO_TOKEN } from "./teach";
 import { knowledgeAnswer } from "./knowledge-core";
 import {
   AiUnavailable,
@@ -12,7 +14,6 @@ import {
   bestFaq,
   detectLang,
   FAQ,
-  NO_ANSWER,
   rankPlaces,
   wantsPrice,
   type Lang,
@@ -46,6 +47,7 @@ export async function* runAssistant(opts: {
   userText: string;
   lang: Lang;
   settings: AssistantSettings;
+  conversationId?: string;
 }): AsyncGenerator<AssistantEvent> {
   const lang = detectLang(opts.userText, opts.lang);
   const recent = [
@@ -74,6 +76,20 @@ export async function* runAssistant(opts: {
     places = [];
   }
   const used = ["search", ...(estimate ? ["estimate"] : [])];
+  // Owner/admin-taught answers: matched by keywords/question, plus facts attached to matched places.
+  const taughtAll = await activeKnowledge();
+  const taught = matchKnowledge(opts.userText, taughtAll);
+  const placeNotes = (await knowledgeForPlaces(places.slice(0, 3).map((p) => p.id))).filter(
+    (k) => !taught.some((t) => t.id === k.id),
+  );
+  if (taught.length) used.push("taught");
+  const noInfo = (): AssistantEvent[] => {
+    void recordUnanswered(opts.userText, lang, opts.conversationId);
+    return [
+      { type: "text", delta: NO_INFO[lang] },
+      { type: "done", text: NO_INFO[lang], tools: [...used, "no-info"], usage: { input: 0, output: 0 } },
+    ];
+  };
 
   const knowledge = await freshKnowledge(opts.userText);
   const currentAnswer = knowledgeAnswer(knowledge, lang);
@@ -83,6 +99,7 @@ export async function* runAssistant(opts: {
       places: places.map((p) => placeFact(p, lang)),
       tourEstimate: estimate,
       faq: FAQ.map((f) => f.answer[lang]),
+      ownerAnswers: [...taught, ...placeNotes].map((k) => ({ question: k.question, answer: answerIn(k, lang), placeId: k.placeId })),
       currentSiteFacts: knowledge,
     };
     const messages: ChatMessage[] = [
@@ -102,6 +119,10 @@ export async function* runAssistant(opts: {
         temperature: 0.3,
         timeoutMs: 15000,
       });
+      if (r.text.includes(NO_INFO_TOKEN)) {
+        for (const e of noInfo()) yield e;
+        return;
+      }
       yield { type: "text", delta: r.text };
       yield {
         type: "done",
@@ -115,15 +136,22 @@ export async function* runAssistant(opts: {
       // fall through to the built-in answer
     }
   }
+  const taughtText = [...taught, ...placeNotes].map((k) => answerIn(k, lang)).filter(Boolean).join("\n\n");
+  const rest = fallbackAnswer(
+    opts.userText,
+    lang,
+    currentAnswer && !estimate ? [] : places,
+    estimate,
+    !!currentAnswer || !!taughtText,
+  );
+  if (!taughtText && !currentAnswer && !rest) {
+    for (const e of noInfo()) yield e;
+    return;
+  }
   const text = [
+    taughtText,
     currentAnswer,
-    fallbackAnswer(
-      opts.userText,
-      lang,
-      currentAnswer && !estimate ? [] : places,
-      estimate,
-      !!currentAnswer,
-    ),
+    rest,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -181,7 +209,7 @@ function fallbackAnswer(
     ? parts.join("\n\n")
     : hasCurrentAnswer
       ? ""
-      : NO_ANSWER[lang];
+      : "";
 }
 
 const PRICE_WORDS: Record<Exclude<Lang, "en">, [string, string][]> = {

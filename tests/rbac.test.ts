@@ -40,6 +40,7 @@ test("admins can run day-to-day operations", () => {
     "bookings.manage",
     "reviews.moderate",
     "assistant.conversations",
+    "assistant.train",
     "audit.view",
     "guides.manage",
   ] as const)
