@@ -4,7 +4,7 @@ import { database } from "@/lib/db";
 import { HttpError } from "@/lib/hub/security";
 import { notify } from "@/lib/hub/store";
 import { siteUrl } from "@/lib/site";
-import { paymentProvider } from "@/lib/payments";
+import { paymentProvider, providerById } from "@/lib/payments";
 import type { PaymentEvent } from "@/lib/payments/types";
 import { canTransition, BOOKING_STATUSES, type BookingStatus } from "./status";
 import { getBooking, type BookingRow } from "./service";
@@ -48,7 +48,7 @@ export async function startCheckout(booking: BookingRow, user: { id: string; ema
     throw new HttpError(503, "Online payment is not available yet. Our team will contact you to arrange payment.");
   const sql = database();
   const open = (
-    await sql`SELECT id,checkout_url FROM tour_payments WHERE booking_id=${booking.id} AND status='created' AND created_at > now() - interval '25 minutes' ORDER BY created_at DESC LIMIT 1`
+    await sql`SELECT id,checkout_url FROM tour_payments WHERE booking_id=${booking.id} AND provider=${provider.id} AND status='created' AND created_at > now() - interval '25 minutes' ORDER BY created_at DESC LIMIT 1`
   )[0];
   if (open?.checkout_url) return { url: String(open.checkout_url) };
   const paymentId = `tp_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
@@ -65,7 +65,8 @@ export async function startCheckout(booking: BookingRow, user: { id: string; ema
     expiresInMinutes: 30,
   });
   await sql.transaction([
-    sql`INSERT INTO tour_payments(id,booking_id,provider,provider_session_id,amount_minor,currency,status,livemode,checkout_url) VALUES(${paymentId},${booking.id},${provider.id},${session.sessionId},${booking.amount_due_minor},${booking.currency},'created',${session.livemode},${session.url})`,
+    sql`INSERT INTO tour_payments(id,booking_id,provider,provider_session_id,amount_minor,currency,status,livemode,checkout_url,booking_amount_minor,note)
+        VALUES(${paymentId},${booking.id},${provider.id},${session.sessionId},${session.amountMinor ?? booking.amount_due_minor},${session.currency ?? booking.currency},'created',${session.livemode},${session.url},${booking.amount_due_minor},${session.note ?? null})`,
     // Keep holding the guide until the provider's checkout session (30 min) has expired.
     sql`UPDATE tour_bookings SET expires_at=GREATEST(expires_at, now()+interval '35 minutes') WHERE id=${booking.id} AND status='pending'`,
   ]);
@@ -84,7 +85,7 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
   try {
     if (e.kind === "paid") {
       const payment = (
-        await sql`SELECT id,amount_minor,currency,status FROM tour_payments WHERE provider=${provider} AND provider_session_id=${e.sessionId} AND booking_id=${e.bookingId}`
+        await sql`SELECT id,amount_minor,currency,status,booking_amount_minor FROM tour_payments WHERE provider=${provider} AND provider_session_id=${e.sessionId} AND booking_id=${e.bookingId}`
       )[0];
       if (!payment) return "unknown-session";
       if (Number(payment.amount_minor) !== e.amountMinor || String(payment.currency) !== e.currency) {
@@ -93,7 +94,9 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
         return "mismatch";
       }
       await sql`UPDATE tour_payments SET status='paid',provider_payment_id=${e.paymentId},receipt_url=${e.receiptUrl || null},livemode=${e.livemode},updated_at=now() WHERE id=${payment.id} AND status='created'`;
-      await sql`UPDATE tour_bookings SET paid_minor=paid_minor+${e.amountMinor} WHERE id=${e.bookingId}`;
+      // paid_minor is in the booking currency; a converted charge (PayPal) counts as the booking amount.
+      const credited = String(payment.currency) === e.currency && payment.booking_amount_minor == null ? e.amountMinor : Number(payment.booking_amount_minor ?? e.amountMinor);
+      await sql`UPDATE tour_bookings SET paid_minor=paid_minor+${credited} WHERE id=${e.bookingId}`;
       const prev = await transition(e.bookingId, "paid", `webhook:${provider}`, `Payment ${e.paymentId}`);
       const b = await getBooking(e.bookingId);
       if (!prev && b && b.status === "cancelled") {
@@ -122,7 +125,7 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
     }
     if (e.kind === "refunded") {
       await sql`UPDATE tour_payments SET refunded_minor=LEAST(amount_minor, refunded_minor+${e.amountMinor}), status=CASE WHEN refunded_minor+${e.amountMinor} >= amount_minor THEN 'refunded' ELSE 'partially_refunded' END, updated_at=now() WHERE provider=${provider} AND provider_payment_id=${e.paymentId}`;
-      await sql`UPDATE tour_bookings SET refunded_minor=LEAST(paid_minor, refunded_minor+${e.amountMinor}) WHERE id=${e.bookingId}`;
+      await sql`UPDATE tour_bookings SET refunded_minor=LEAST(paid_minor, refunded_minor+${e.bookingAmountMinor ?? e.amountMinor}) WHERE id=${e.bookingId}`;
       const b = await getBooking(e.bookingId);
       if (b && b.refunded_minor >= b.paid_minor && b.paid_minor > 0)
         await transition(e.bookingId, "refunded", `webhook:${provider}`, `Refund ${e.refundId}`);
@@ -188,13 +191,33 @@ export async function refundBooking(bookingId: string, amountMinor: number, reas
   if (refundable <= 0) throw new HttpError(409, "Nothing left to refund.");
   if (amountMinor <= 0 || amountMinor > refundable) throw new HttpError(400, `Refund must be between 1 and ${refundable / 100}.`);
   const payment = (
-    await sql`SELECT provider_payment_id,provider FROM tour_payments WHERE booking_id=${bookingId} AND status IN ('paid','partially_refunded') ORDER BY created_at DESC LIMIT 1`
+    await sql`SELECT provider_payment_id,provider,amount_minor,currency,booking_amount_minor FROM tour_payments WHERE booking_id=${bookingId} AND status IN ('paid','partially_refunded') ORDER BY created_at DESC LIMIT 1`
   )[0];
   if (payment?.provider === "manual")
     throw new HttpError(409, "This was paid by transfer/cash: send the refund the same way, then note it in the booking conversation.");
   if (!payment?.provider_payment_id) throw new HttpError(409, "No card payment to refund. Record cash refunds outside the system.");
-  const result = await paymentProvider().refund(String(payment.provider_payment_id), amountMinor, bookingId, reason);
-  await transitionNote(bookingId, `Refund ${result.refundId} requested by ${actor} (${amountMinor / 100}): ${reason}`);
+  const provider = providerById(String(payment.provider)) ?? paymentProvider();
+  // A converted charge (PayPal in USD for a tenge booking) is refunded proportionally in the charge currency.
+  const converted = payment.booking_amount_minor != null && String(payment.currency) !== b.currency;
+  const chargeAmount = converted
+    ? Math.min(Number(payment.amount_minor), Math.round((amountMinor * Number(payment.amount_minor)) / Number(payment.booking_amount_minor)))
+    : amountMinor;
+  const result = await provider.refund(String(payment.provider_payment_id), chargeAmount, bookingId, reason);
+  await transitionNote(
+    bookingId,
+    `Refund ${result.refundId} requested by ${actor} (${amountMinor / 100}${converted ? ` = ${chargeAmount / 100} ${payment.currency}` : ""}): ${reason}`,
+  );
+  // PayPal has no webhook requirement here: a completed refund is applied right away (idempotent by refund id).
+  if (provider.id === "paypal" && result.status === "completed")
+    await applyPaymentEvent("paypal", {
+      kind: "refunded",
+      eventId: `refund:${result.refundId}`,
+      bookingId,
+      paymentId: String(payment.provider_payment_id),
+      amountMinor: chargeAmount,
+      bookingAmountMinor: amountMinor,
+      refundId: result.refundId,
+    });
   return result;
 }
 

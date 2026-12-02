@@ -13,6 +13,8 @@ import { AutoRefresh } from "@/components/tours/auto-refresh";
 import { pricingSettings } from "@/lib/tours/service";
 import site from "@/data/site.json";
 import { paymentInstructions } from "@/lib/admin/offline-payments";
+import { convertFromKzt, kztPer } from "@/lib/payments/fx";
+import { paypalCurrency } from "@/lib/payments/paypal";
 import { cancelBooking, payBooking } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +34,17 @@ const LINE_LABEL = {
   guide: "Guide",
   commission: "Service fee",
 } as const;
+
+async function paypalPreview(kztMinor: number) {
+  try {
+    const cur = paypalCurrency();
+    const rate = await kztPer(cur);
+    const v = convertFromKzt(kztMinor, rate) / 100;
+    return `${cur} — about ${new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(v)} (1 ${cur} = ${rate} ₸)`;
+  } catch {
+    return "";
+  }
+}
 
 export default async function BookingPage({
   params,
@@ -56,9 +69,13 @@ export default async function BookingPage({
   ]);
   const e = b.estimate;
   const provider = paymentProvider();
-  const transferDetails = provider.configured()
-    ? ""
-    : await paymentInstructions().catch(() => "");
+  const online = provider.configured();
+  const transferDetails = await paymentInstructions().catch(() => "");
+  // PayPal cannot charge tenge: show the approximate converted amount before the buyer leaves the site.
+  const paypalApprox =
+    online && provider.id === "paypal" && b.currency === "KZT" && b.status === "pending"
+      ? await paypalPreview(b.amount_due_minor)
+      : "";
   const expired =
     b.status === "pending" &&
     !!b.expires_at &&
@@ -154,7 +171,7 @@ export default async function BookingPage({
                   ))}
                   <tr>
                     <td>
-                      <strong>{provider.configured() ? "Online prepayment" : "Prepayment"}</strong>
+                      <strong>{online ? "Online prepayment" : "Prepayment"}</strong>
                       <small>
                         {settings.depositPercent}% of the upper estimate
                       </small>
@@ -189,22 +206,34 @@ export default async function BookingPage({
                       <Link href="/build">Build the tour again</Link> to
                       re-check the guide’s calendar.
                     </p>
-                  ) : provider.configured() ? (
+                  ) : (
+                    <>
+                    {online && (
                     <form action={payBooking}>
                       <input type="hidden" name="id" value={b.id} />
-                      <button className="button button-accent">
-                        Pay {money(b.amount_due_minor, b.currency)} securely
+                      <button className={`button button-accent${provider.id === "paypal" ? " pay-paypal" : ""}`}>
+                        {provider.id === "paypal"
+                          ? `Pay ${money(b.amount_due_minor, b.currency)} with PayPal or card`
+                          : `Pay ${money(b.amount_due_minor, b.currency)} securely`}
                       </button>
+                      {paypalApprox && (
+                        <p className="hub-caption">
+                          PayPal charges in {paypalApprox} · PayPal не принимает тенге, сумма пересчитана по курсу Нацбанка РК.
+                        </p>
+                      )}
                       {provider.testMode() && (
                         <p className="hub-caption">
-                          Test mode — use card 4242 4242 4242 4242.
+                          {provider.id === "paypal"
+                            ? "Test mode (PayPal sandbox) — no real money moves. Log in with a sandbox buyer account."
+                            : "Test mode — use card 4242 4242 4242 4242."}
                         </p>
                       )}
                     </form>
-                  ) : (
+                    )}
+                    {(!online || transferDetails) && (
                     <div className="tour-transfer">
                       <h3>
-                        Pay {money(b.amount_due_minor, b.currency)} by Kaspi or
+                        {online ? "Or pay" : "Pay"} {money(b.amount_due_minor, b.currency)} by Kaspi or
                         bank transfer · Оплата переводом
                       </h3>
                       {transferDetails ? (
@@ -222,10 +251,13 @@ export default async function BookingPage({
                       <p className="hub-caption">
                         After you pay, write “paid” in the conversation. The
                         team confirms the payment by hand and your booking
-                        turns “Paid”. This website never charges your card.
-                        Your booking is held for 3 days.
+                        turns “Paid”.
+                        {b.expires_at &&
+                          ` Your booking is held until ${new Date(b.expires_at).toLocaleString("en-GB", { timeZone: "Asia/Almaty", dateStyle: "medium", timeStyle: "short" })} (Almaty time).`}
                       </p>
                     </div>
+                    )}
+                    </>
                   )}
                   <form action={cancelBooking} style={{ marginTop: 10 }}>
                     <input type="hidden" name="id" value={b.id} />

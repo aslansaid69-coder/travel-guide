@@ -808,7 +808,7 @@ export function TourBuilder({
                   </label>
                   <p className="platform-muted">
                     {cardPayments
-                      ? t(lang, "Online prepayment", "Онлайн-предоплата", "Онлайн алдын ала төлем")
+                      ? t(lang, "Prepayment online (PayPal or card) or by Kaspi transfer", "Предоплата онлайн (PayPal или карта) или переводом Kaspi", "Алдын ала төлем онлайн (PayPal немесе карта) не Kaspi аударымы")
                       : t(
                           lang,
                           "Prepayment by Kaspi or bank transfer (details on the next page)",

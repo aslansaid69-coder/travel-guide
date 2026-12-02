@@ -485,3 +485,7 @@
 .assistant-suggestion{height:auto;min-height:0;white-space:normal;line-height:1.35}
 .assistant-hint button{cursor:pointer;color:inherit;font:inherit}.assistant-hint .assistant-hint-text{line-height:1.35;font-size:.92rem}.assistant-hint button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .platform-assistant .assistant-hint button:not(#_){border:0!important;background:none;box-shadow:none;min-height:0;padding:2px}
+/* PayPal checkout button (PayPal brand yellow) */
+.button.pay-paypal:not(#_){background:#ffc439!important;color:#111!important;border-color:#e0a800!important}
+.button.pay-paypal:not(#_):hover{background:#f2b600!important}
+.tour-transfer{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#ddd)}
