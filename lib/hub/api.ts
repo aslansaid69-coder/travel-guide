@@ -211,7 +211,11 @@ export async function handle(request: Request, path: string[]) {
           await sql`SELECT id,request_id,rating,body,status FROM hub_reviews ORDER BY created_at DESC LIMIT 100`,
         notifications:
           await sql`SELECT id,channel,subject,status,attempts,last_error,created_at FROM hub_notifications ORDER BY created_at DESC LIMIT 30`,
-        analytics: await analytics(),
+        // Statistics must never block the workspace (client conversations live here).
+        analytics: await analytics().catch((error) => {
+          console.error("[hub analytics]", error);
+          return { events: [], places: [], orders: [], currencies: [], camera: [], updates: [] };
+        }),
         audit:
           await sql`SELECT actor,action,resource,details,created_at FROM admin_audit ORDER BY created_at DESC LIMIT 100`,
         configured: {
@@ -765,6 +769,6 @@ async function analytics() {
     camera:
       await sql`SELECT c.id,c.status,count(h.id)::int AS checks,count(h.id) FILTER(WHERE h.ok)::int AS successful FROM cameras c LEFT JOIN camera_checks h ON h.camera_id=c.id AND h.checked_at>now()-interval '7 days' GROUP BY c.id`,
     updates:
-      await sql`SELECT source_key,sum(requests)::int AS requests,count(*) FILTER(WHERE status='failed')::int AS failures FROM update_source_runs r JOIN update_runs u ON u.id=r.run_id WHERE u.started_at>now()-interval '30 days' GROUP BY source_key`,
+      await sql`SELECT r.source_key,sum(r.requests)::int AS requests,count(*) FILTER(WHERE r.status='failed')::int AS failures FROM update_source_runs r JOIN update_runs u ON u.id=r.run_id WHERE u.started_at>now()-interval '30 days' GROUP BY r.source_key`,
   };
 }

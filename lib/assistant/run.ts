@@ -87,7 +87,7 @@ export async function* runAssistant(opts: {
     void recordUnanswered(opts.userText, lang, opts.conversationId);
     return [
       { type: "text", delta: NO_INFO[lang] },
-      { type: "done", text: NO_INFO[lang], tools: [...used, "no-info"], usage: { input: 0, output: 0 } },
+      { type: "done", text: NO_INFO[lang], tools: [...used, opts.settings.mode === "ai" && aiConfigured() ? "groq" : "current-site-bot", "no-info"], usage: { input: 0, output: 0 } },
     ];
   };
 

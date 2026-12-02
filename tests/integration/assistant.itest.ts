@@ -65,6 +65,7 @@ test("unknown question: honest 'no info', queued once for the admin with a count
   delete process.env.GROQ_API_KEY;
   const sql = await sqlOf();
   await sql`DELETE FROM assistant_unanswered`;
+  await sql`DELETE FROM assistant_knowledge`;
   const d = done(await collect("Do you rent snowboards for children?", "en", "bot"));
   assert.match(d.text, /no information about that/);
   assert.ok(d.tools.includes("no-info"));

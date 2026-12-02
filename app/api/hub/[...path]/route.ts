@@ -21,6 +21,7 @@ async function route(
       await drainNotifications().catch(() => {});
     return result;
   } catch (error) {
+    if (!(error instanceof HttpError)) console.error("[hub api]", error);
     const status =
       error instanceof HttpError
         ? error.status
