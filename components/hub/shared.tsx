@@ -21,9 +21,6 @@ export function HubHeader() {
         <Link href="/build">
           <T ru="Собрать тур">Build a tour</T>
         </Link>
-        <a href="/plan">
-          <T>Plan your trip</T>
-        </a>
         <a href="/account">
           <T ru="Мои поездки" kk="Менің сапарларым">My trips</T>
         </a>
@@ -50,7 +47,7 @@ export function HubFooter() {
         <T>Privacy</T>
       </a>
       <a href="/admin/hub">
-        <T>Travel desk</T>
+        <T ru="Индивидуальный запрос">Custom trip request</T>
       </a>
       <span>
         <T>Made with love in Almaty</T>

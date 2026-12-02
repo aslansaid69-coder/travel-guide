@@ -61,7 +61,7 @@ test("public event discovery requires Event dates and uses its own copy and loca
   assert.equal(events.length, 1);
   assert.equal(events[0].title, "Concert Test");
   assert.equal(events[0].sourceUrl, url);
-  assert.equal(events[0].image, "/images/panfilov.jpg");
+  assert.match(events[0].image, /^\/images\/events\/music-[1-3]\.webp$/, "concerts get music artwork, not a church photo");
   assert.ok(!events[0].description.includes("Do not copy"));
   assert.deepEqual(
     structuredEvents(

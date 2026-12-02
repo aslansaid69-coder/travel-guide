@@ -25,6 +25,7 @@ import {
 } from "@/lib/guides/match";
 import { ACTIVE_STATUSES } from "./status";
 import { OSRM_ATTRIBUTION, roadRoute } from "@/lib/routing/osrm";
+import { paymentProvider } from "@/lib/payments";
 
 export const tourRequestSchema = z.object({
   placeIds: z.array(z.string().trim().min(1).max(120)).min(1).max(12),
@@ -288,7 +289,13 @@ export type PublicGuideMatch = ReturnType<typeof publicMatch>;
 
 export const bookingInputSchema = tourRequestSchema.extend({
   startDate: z.iso.date(),
-  guideId: z.string().trim().min(1).max(120),
+  /** Optional: without a guide, the team assigns one who is free on these dates. */
+  guideId: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => v || undefined),
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(5).max(40),
   notes: z.string().trim().max(1000).default(""),
@@ -308,10 +315,13 @@ export async function createBooking(
   if (!quote.endDate) throw new HttpError(400, "Choose a start date.");
   const settings = await pricingSettings();
   const id = `tb_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
+  // A short hold only protects a chosen guide's calendar while paying by card.
+  // Paying by Kaspi/bank transfer takes longer, and with no guide chosen there is no calendar to protect.
+  const holdMinutes = input.guideId && paymentProvider().configured() ? 45 : 72 * 60;
   const sql = database();
   await sql.transaction([
     sql`INSERT INTO tour_bookings(id,user_id,email,contact,place_ids,adults,children,start_date,end_date,days,guide_id,estimate,currency,estimate_min_minor,estimate_max_minor,amount_due_minor,status,notes,language,expires_at)
-        VALUES(${id},${user.id},${user.email},${JSON.stringify({ name: input.name, phone: input.phone })}::jsonb,${JSON.stringify(input.placeIds)}::jsonb,${input.adults},${input.children},${input.startDate},${quote.endDate},${quote.estimate.days},${input.guideId},${JSON.stringify(quote.estimate)}::jsonb,${settings.currency},${quote.estimate.total.min},${quote.estimate.total.max},${quote.estimate.depositMinor},'pending',${input.notes},${input.language},now()+interval '45 minutes')`,
+        VALUES(${id},${user.id},${user.email},${JSON.stringify({ name: input.name, phone: input.phone })}::jsonb,${JSON.stringify(input.placeIds)}::jsonb,${input.adults},${input.children},${input.startDate},${quote.endDate},${quote.estimate.days},${input.guideId ?? null},${JSON.stringify(quote.estimate)}::jsonb,${settings.currency},${quote.estimate.total.min},${quote.estimate.total.max},${quote.estimate.depositMinor},'pending',${input.notes},${input.language},now()+make_interval(mins => ${holdMinutes}::int))`,
     sql`INSERT INTO tour_booking_events(booking_id,from_status,to_status,actor,note) VALUES(${id},NULL,'pending',${user.id},'Booking created by traveller')`,
   ]);
   return { id, quote };

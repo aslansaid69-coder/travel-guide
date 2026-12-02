@@ -16,7 +16,8 @@ export const pricingSchema = z.object({
   /** Upper bound adds this % to transport for traffic, detours and waiting time. */
   transportBufferPercent: z.number().min(0).max(100).default(20),
   /** Touring hours per day used to work out the number of days. */
-  hoursPerDay: z.number().min(3).max(16).default(9),
+  /** Longest touring day incl. driving; a regional day trip (Charyn, Kolsai) runs ~12 h. */
+  hoursPerDay: z.number().min(3).max(16).default(12),
   /** Guide day rate used when no guide is chosen and no active guides exist yet. */
   fallbackGuideDayMinor: z.number().int().min(0).max(100_000_000).default(3500000),
   /** Service commission, % of tickets + transport + guide. */

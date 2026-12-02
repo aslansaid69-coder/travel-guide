@@ -74,7 +74,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           <h2>Days, guide & fees</h2>
           <div className="admin-row">
             <label>
-              Touring hours per day
+              Touring hours per day <small>longest day incl. driving; a Charyn day trip ≈ 12 h</small>
               <input name="hoursPerDay" type="number" step="0.5" min={3} max={16} defaultValue={s.hoursPerDay} required />
             </label>
             <label>

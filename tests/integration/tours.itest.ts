@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { database } from "../../lib/db";
 import { createBooking, getBooking, quoteTour } from "../../lib/tours/service";
-import { applyPaymentEvent, transition } from "../../lib/tours/payments";
+import { applyPaymentEvent, recordTransferPayment, refundBooking, transition } from "../../lib/tours/payments";
 import { eligibleTrip, moderateReview, approvedReviews, submitReview, deleteReview } from "../../lib/reviews/store";
 
 const sql = database();
@@ -108,4 +108,28 @@ test("only travellers with a completed trip can review; reviews need moderation"
   assert.equal((await approvedReviews("kok-tobe")).reviews.some((r) => r.id === id), false, "hidden reviews are not public");
   assert.equal(await deleteReview(id), "kok-tobe");
   await assert.rejects(deleteReview(id), /not found/);
+});
+
+test("no guide yet: traveller can still book; owner records a Kaspi transfer once", async () => {
+  delete process.env.STRIPE_SECRET_KEY;
+  const { id, quote } = await createBooking(user, {
+    placeIds: ["panfilov", "green-bazaar"], adults: 2, startDate: future(30), guideId: "", language: "en",
+    name: "No Guide Traveller", phone: "+7 700 000 0001", acceptTerms: true,
+  });
+  const b = (await getBooking(id))!;
+  assert.equal(b.guide_id, null, "team assigns a guide later");
+  assert.equal(b.status, "pending");
+  assert.ok(new Date(b.expires_at!).getTime() - Date.now() > 47 * 3600000, "transfer bookings are held for days, not minutes");
+  const pay = { method: "kaspi" as const, reference: "KASPI-123", amountMinor: quote.estimate.depositMinor };
+  const both = await Promise.allSettled([recordTransferPayment(id, "owner-1", pay), recordTransferPayment(id, "owner-1", pay)]);
+  assert.equal(both.filter((r) => r.status === "fulfilled").length, 1, "a double click records exactly one payment");
+  const paid = (await getBooking(id))!;
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.paid_minor, quote.estimate.depositMinor, "a retry never doubles the amount");
+  const rows = await sql`SELECT provider,provider_payment_id FROM tour_payments WHERE booking_id=${id}`;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].provider, "manual");
+  assert.equal(rows[0].provider_payment_id, "kaspi:KASPI-123");
+  await assert.rejects(recordTransferPayment(id, "owner-1", pay), /awaiting payment/);
+  await assert.rejects(refundBooking(id, 100, "test", "owner-1"), /transfer/);
 });

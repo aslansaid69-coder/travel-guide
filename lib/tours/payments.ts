@@ -141,6 +141,45 @@ async function transitionNote(bookingId: string, note: string) {
 }
 
 /** Staff refund of what was paid (minus already refunded). The webhook finalises the status. */
+export const TRANSFER_METHODS = ["kaspi", "bank-transfer", "cash"] as const;
+export type TransferMethod = (typeof TRANSFER_METHODS)[number];
+
+/**
+ * Owner confirms money that ALREADY arrived by Kaspi/bank transfer or cash (free, no payment API).
+ * Nothing is charged here. One transaction: booking → paid, payment row (for reports), timeline event.
+ * The UPDATE only matches a pending booking, so a retry or a race records nothing twice.
+ */
+export async function recordTransferPayment(
+  bookingId: string,
+  actorId: string,
+  input: { method: TransferMethod; reference: string; amountMinor: number },
+) {
+  const sql = database();
+  const id = `tp_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
+  const note = `Transfer received (${input.method}${input.reference ? `, ref ${input.reference}` : ""}): ${input.amountMinor / 100}`;
+  const [upd] = await sql.transaction([
+    sql`UPDATE tour_bookings SET status='paid', paid_at=now(), updated_at=now(), version=version+1, expires_at=NULL, paid_minor=paid_minor+${input.amountMinor}
+        WHERE id=${bookingId} AND status='pending' RETURNING id`,
+    sql`INSERT INTO tour_payments(id,booking_id,provider,provider_payment_id,amount_minor,currency,status,livemode)
+        SELECT ${id}, b.id, 'manual', ${`${input.method}:${input.reference || "-"}`}, ${input.amountMinor}, b.currency, 'paid', true
+        FROM tour_bookings b WHERE b.id=${bookingId} AND b.status='paid' AND NOT EXISTS (SELECT 1 FROM tour_payments p WHERE p.booking_id=b.id AND p.status='paid')`,
+    sql`INSERT INTO tour_booking_events(booking_id,from_status,to_status,actor,note)
+        SELECT ${bookingId}, 'pending', 'paid', ${actorId}, ${note}
+        WHERE EXISTS (SELECT 1 FROM tour_bookings WHERE id=${bookingId} AND status='paid' AND paid_at > now() - interval '1 minute')`,
+  ]);
+  if (!upd.length) throw new HttpError(409, "Only a booking that is awaiting payment can be marked as paid.");
+  const b = await getBooking(bookingId);
+  if (b) {
+    await notify(
+      `tour-paid:${b.id}`,
+      b.email,
+      "Your Almaty tour payment was received",
+      `Thank you! We received your prepayment for the tour starting ${b.start_date}. We will confirm your guide shortly.\n${siteUrl}/bookings/${b.id}`,
+    ).catch(() => {});
+    await notifyGuide(b).catch(() => {});
+  }
+}
+
 export async function refundBooking(bookingId: string, amountMinor: number, reason: string, actor: string) {
   const sql = database();
   const b = await getBooking(bookingId);
@@ -151,6 +190,8 @@ export async function refundBooking(bookingId: string, amountMinor: number, reas
   const payment = (
     await sql`SELECT provider_payment_id,provider FROM tour_payments WHERE booking_id=${bookingId} AND status IN ('paid','partially_refunded') ORDER BY created_at DESC LIMIT 1`
   )[0];
+  if (payment?.provider === "manual")
+    throw new HttpError(409, "This was paid by transfer/cash: send the refund the same way, then note it in the booking conversation.");
   if (!payment?.provider_payment_id) throw new HttpError(409, "No card payment to refund. Record cash refunds outside the system.");
   const result = await paymentProvider().refund(String(payment.provider_payment_id), amountMinor, bookingId, reason);
   await transitionNote(bookingId, `Refund ${result.refundId} requested by ${actor} (${amountMinor / 100}): ${reason}`);

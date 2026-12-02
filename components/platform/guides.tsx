@@ -87,9 +87,9 @@ export function GuideMarketplace({
       </div>
       {s.data && !s.data.guides.length && (
         <Empty>
-          Our guide collection is being prepared. Send your itinerary to the
-          travel desk and tell us your preferred language and interests.{" "}
-          <a href="/plan">Plan your trip ↗</a>
+          Our guide collection is being prepared. You can already build and book
+          a tour: our team assigns a guide who speaks your language.{" "}
+          <a href="/build">Build a tour ↗</a>
         </Empty>
       )}
       {id && s.data && s.data.reviews.length > 0 && (

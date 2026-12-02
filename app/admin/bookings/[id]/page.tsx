@@ -19,7 +19,7 @@ import {
   PageHeader,
 } from "@/components/admin/ui";
 import { ConfirmButton } from "@/components/admin/confirm";
-import { changeBookingStatus, refund } from "../actions";
+import { changeBookingStatus, markTransferPaid, refund } from "../actions";
 import type { SearchParams } from "@/lib/admin/list";
 
 export const metadata = { title: "Booking" };
@@ -153,6 +153,39 @@ export default async function BookingDetail({
               </p>
             ))}
           </section>
+          {user.role === "owner" && b.status === "pending" && (
+            <section className="admin-card">
+              <h2>Payment received by transfer?</h2>
+              <p className="admin-muted">
+                When the Kaspi / bank transfer or cash has actually arrived, record it here. The booking
+                becomes Paid and the traveller gets an email. Nothing is charged by the website.
+              </p>
+              <form action={markTransferPaid} className="admin-form">
+                <input type="hidden" name="id" value={b.id} />
+                <div className="admin-row">
+                  <label>
+                    Method
+                    <select name="method" defaultValue="kaspi">
+                      <option value="kaspi">Kaspi transfer</option>
+                      <option value="bank-transfer">Bank transfer</option>
+                      <option value="cash">Cash</option>
+                    </select>
+                  </label>
+                  <label>
+                    Amount received ({b.currency})
+                    <input name="amount" type="number" step="any" min="1" defaultValue={b.amount_due_minor / 100} required />
+                  </label>
+                  <label>
+                    Reference <small>transfer comment or receipt no.</small>
+                    <input name="reference" maxLength={120} placeholder={b.id} />
+                  </label>
+                </div>
+                <ConfirmButton variant="primary" message="Confirm that this money has arrived?">
+                  Mark as paid
+                </ConfirmButton>
+              </form>
+            </section>
+          )}
           {can(user.role, "bookings.manage") && staffMoves.length > 0 && (
             <section className="admin-card">
               <h2>Change status</h2>

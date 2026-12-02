@@ -12,6 +12,7 @@ import { RouteMap } from "@/components/tours/route-map";
 import { AutoRefresh } from "@/components/tours/auto-refresh";
 import { pricingSettings } from "@/lib/tours/service";
 import site from "@/data/site.json";
+import { paymentInstructions } from "@/lib/admin/offline-payments";
 import { cancelBooking, payBooking } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,9 @@ export default async function BookingPage({
   ]);
   const e = b.estimate;
   const provider = paymentProvider();
+  const transferDetails = provider.configured()
+    ? ""
+    : await paymentInstructions().catch(() => "");
   const expired =
     b.status === "pending" &&
     !!b.expires_at &&
@@ -150,7 +154,7 @@ export default async function BookingPage({
                   ))}
                   <tr>
                     <td>
-                      <strong>Online prepayment</strong>
+                      <strong>{provider.configured() ? "Online prepayment" : "Prepayment"}</strong>
                       <small>
                         {settings.depositPercent}% of the upper estimate
                       </small>
@@ -198,10 +202,30 @@ export default async function BookingPage({
                       )}
                     </form>
                   ) : (
-                    <p className="platform-muted">
-                      Use your private conversation to agree payment with the
-                      team. Nothing is charged by this website.
-                    </p>
+                    <div className="tour-transfer">
+                      <h3>
+                        Pay {money(b.amount_due_minor, b.currency)} by Kaspi or
+                        bank transfer · Оплата переводом
+                      </h3>
+                      {transferDetails ? (
+                        <p style={{ whiteSpace: "pre-wrap" }}>{transferDetails}</p>
+                      ) : (
+                        <p>
+                          Our team will send the Kaspi / bank details in your
+                          conversation below, usually within a few hours.
+                        </p>
+                      )}
+                      <p>
+                        Payment reference / комментарий к переводу:{" "}
+                        <strong>{b.id}</strong>
+                      </p>
+                      <p className="hub-caption">
+                        After you pay, write “paid” in the conversation. The
+                        team confirms the payment by hand and your booking
+                        turns “Paid”. This website never charges your card.
+                        Your booking is held for 3 days.
+                      </p>
+                    </div>
                   )}
                   <form action={cancelBooking} style={{ marginTop: 10 }}>
                     <input type="hidden" name="id" value={b.id} />

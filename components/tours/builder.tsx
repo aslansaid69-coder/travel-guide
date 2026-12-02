@@ -44,11 +44,14 @@ export function TourBuilder({
   maxPlaces,
   start,
   depositPercent,
+  cardPayments = false,
 }: {
   places: BuilderPlace[];
   maxPlaces: number;
   start: { lat: number; lng: number; label: string };
   depositPercent: number;
+  /** Card checkout connected? Otherwise prepayment is by Kaspi/bank transfer (free). */
+  cardPayments?: boolean;
 }) {
   const { lang } = useLanguage();
   const router = useRouter();
@@ -588,26 +591,32 @@ export function TourBuilder({
                   {draft.startDate} → {q.endDate}
                 </p>
               )}
-              <p>
-                <Link
-                  className="button button-accent"
-                  href={`${plannerHandoff(draft)}&request=booking`}
-                >
+              {!draft.startDate && (
+                <p className="platform-muted">
                   {t(
                     lang,
-                    "Request this trip · chat with our team",
-                    "Отправить заявку и открыть чат",
-                    "Өтінім жіберу және чат ашу",
+                    "Pick a start date to see free guides and book.",
+                    "Выберите дату начала, чтобы увидеть свободных гидов и забронировать.",
+                    "Гидтерді көру және брондау үшін күнді таңдаңыз.",
                   )}
-                </Link>
-              </p>
+                </p>
+              )}
               <p className="hub-caption">
                 {t(
                   lang,
-                  "No card or account needed for a request. Agree the final quote and payment with your manager.",
-                  "Заявка без карты и регистрации. Итоговую цену и оплату согласуйте с менеджером.",
-                  "Өтінімге карта не тіркелгі қажет емес. Баға мен төлемді менеджермен келісіңіз.",
-                )}
+                  "Prefer to talk first?",
+                  "Хотите сначала обсудить?",
+                  "Алдымен сөйлескіңіз келе ме?",
+                )}{" "}
+                <Link href={`${plannerHandoff(draft)}&request=booking`}>
+                  {t(
+                    lang,
+                    "Send this plan to our team without booking",
+                    "Отправьте план команде без бронирования",
+                    "Жоспарды командаға брондаусыз жіберіңіз",
+                  )}{" "}
+                  →
+                </Link>
               </p>
               {draft.startDate && guides && (
                 <div className="tour-guides">
@@ -615,13 +624,10 @@ export function TourBuilder({
                     <p>
                       {t(
                         lang,
-                        "No guide is free on these dates for this route yet. Try other dates — or send the plan to our travel desk.",
-                        "На эти даты нет свободного гида для этого маршрута. Попробуйте другие даты или отправьте план нашему менеджеру.",
-                        "Бұл күндерге бос гид жоқ. Басқа күндерді таңдаңыз.",
-                      )}{" "}
-                      <Link href={plannerHandoff(draft)}>
-                        {t(lang, "Travel desk", "Менеджер", "Менеджер")} →
-                      </Link>
+                        "No guide has published free days for these dates yet. You can still book below: our team will assign a guide who is free.",
+                        "На эти даты гиды ещё не опубликовали свободные дни. Всё равно можно забронировать ниже — команда назначит свободного гида.",
+                        "Бұл күндерге гидтер бос күндерін әлі жарияламаған. Төменде брондай аласыз — команда бос гидті тағайындайды.",
+                      )}
                     </p>
                   )}
                   {guides.map((g) => (
@@ -692,7 +698,7 @@ export function TourBuilder({
               )}
             </section>
           )}
-          {draft.guideId && q?.guide && result?.ok && (
+          {draft.startDate && q && result?.ok && (
             <section className="tour-card">
               <h2>
                 {t(
@@ -702,6 +708,16 @@ export function TourBuilder({
                   "Растау және төлем",
                 )}
               </h2>
+              <p className="platform-muted">
+                {draft.guideId && q.guide
+                  ? t(lang, "Guide", "Гид", "Гид") + `: ${q.guide.name}`
+                  : t(
+                      lang,
+                      "No guide chosen: our team assigns a guide who is free on your dates.",
+                      "Гид не выбран: команда назначит гида, свободного в ваши даты.",
+                      "Гид таңдалмаған: команда бос гидті тағайындайды.",
+                    )}
+              </p>
               {!result.signedIn ? (
                 <p>
                   {t(
@@ -791,12 +807,14 @@ export function TourBuilder({
                     />
                   </label>
                   <p className="platform-muted">
-                    {t(
-                      lang,
-                      "Online prepayment",
-                      "Онлайн-предоплата",
-                      "Онлайн алдын ала төлем",
-                    )}
+                    {cardPayments
+                      ? t(lang, "Online prepayment", "Онлайн-предоплата", "Онлайн алдын ала төлем")
+                      : t(
+                          lang,
+                          "Prepayment by Kaspi or bank transfer (details on the next page)",
+                          "Предоплата переводом Kaspi или на счёт (реквизиты на следующей странице)",
+                          "Kaspi немесе банк аударымымен алдын ала төлем (деректемелер келесі бетте)",
+                        )}
                     :{" "}
                     <strong>
                       {money(q.estimate.depositMinor, q.estimate.currency)}
@@ -841,9 +859,9 @@ export function TourBuilder({
                       ? "…"
                       : t(
                           lang,
-                          "Confirm and continue to payment",
-                          "Подтвердить и перейти к оплате",
-                          "Растау және төлемге өту",
+                          cardPayments ? "Confirm and continue to payment" : "Book and get payment details",
+                          cardPayments ? "Подтвердить и перейти к оплате" : "Забронировать и получить реквизиты",
+                          cardPayments ? "Растау және төлемге өту" : "Брондау және деректемелерді алу",
                         )}
                   </button>
                 </form>

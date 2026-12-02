@@ -3,6 +3,7 @@ import { catalog } from "@/lib/hub/store";
 import { pricingSettings } from "@/lib/tours/service";
 import { HubFooter, HubHeader } from "@/components/hub/shared";
 import { TourBuilder, type BuilderPlace } from "@/components/tours/builder";
+import { paymentProvider } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default async function BuildPage() {
           maxPlaces={settings.maxPlaces}
           start={{ lat: settings.startLat, lng: settings.startLng, label: settings.startLabel }}
           depositPercent={settings.depositPercent}
+          cardPayments={paymentProvider().configured()}
         />
       </main>
       <HubFooter />
