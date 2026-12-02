@@ -12,6 +12,7 @@ import { ReviewForm } from "@/components/tours/review-form";
 import { siteUrl } from "@/lib/site";
 import { T } from "@/components/hub/language";
 import { uploadsConfigured } from "@/lib/uploads";
+import { knowledgeForPlaces } from "@/lib/assistant/teach-store";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -33,7 +34,7 @@ const stars = (n: number) => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math
 export default async function PlacePage({ params }: Props) {
   const item = await publishedPlace((await params).slug);
   if (!item) notFound();
-  const [ours, user] = await Promise.all([approvedReviews(item.id), currentUser()]);
+  const [ours, user, notes] = await Promise.all([approvedReviews(item.id), currentUser(), knowledgeForPlaces([item.id])]);
   const canReview = user ? !!(await eligibleTrip(user.id, item.id).catch(() => null)) : false;
   const gallery = item.photos.length
     ? item.photos.map((p) => ({ src: p.url, alt: p.alt || item.name, credit: p.author, href: p.sourceUrl, licence: p.licence }))
@@ -102,6 +103,19 @@ export default async function PlacePage({ params }: Props) {
                 </Link>
               </div>
             </section>
+            {notes.length > 0 && (
+              <section className="tour-card" aria-labelledby="good-to-know">
+                <h2 id="good-to-know">
+                  <T ru="Полезно знать" kk="Білген жөн">Good to know</T>
+                </h2>
+                {notes.map((n) => (
+                  <details key={n.id}>
+                    <summary>{n.question}</summary>
+                    <Localized as="p" en={n.answer.en || n.answer.ru || n.answer.kk} ru={n.answer.ru} kk={n.answer.kk} />
+                  </details>
+                ))}
+              </section>
+            )}
             <section className="tour-card" aria-labelledby="reviews">
               <h2 id="reviews">
                 <T>Reviews</T>

@@ -5,7 +5,7 @@ import type { WeatherAdvice, WeatherData } from "@/lib/weather/types";
 export function knowledgeTopics(text: string) {
   return {
     weather:
-      /weather|forecast|wear|rain|snow|temperature|погод|прогноз|одет|дожд|снег|ауа рай|киім/i.test(
+      /\b(?:weather|forecast|wear|rain(?:ing|y)?|snow(?:ing|y)?|temperature|cold|hot)\b|погод|прогноз|одет|дожд|снег(?!оход)|ауа рай|киім/i.test(
         text,
       ),
     events:

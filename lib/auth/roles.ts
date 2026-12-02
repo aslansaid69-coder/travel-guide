@@ -36,6 +36,7 @@ export const PERMISSIONS = {
   "pricing.manage": OWNER,
   "assistant.manage": OWNER,
   "assistant.conversations": STAFF,
+  "assistant.train": STAFF,
   "users.view": STAFF,
   "users.manage": OWNER,
   "audit.view": STAFF,

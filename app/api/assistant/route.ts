@@ -99,6 +99,7 @@ export async function POST(request: Request) {
             userText: q.message,
             lang: q.language,
             settings,
+            conversationId: id,
           })) {
             send(event);
             if (event.type === "done") {
