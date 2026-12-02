@@ -133,6 +133,7 @@ export async function* runAssistant(opts: {
       return;
     } catch (error) {
       if (!(error instanceof AiUnavailable)) throw error;
+      console.error("[assistant ai]", error.message);
       // fall through to the built-in answer
     }
   }

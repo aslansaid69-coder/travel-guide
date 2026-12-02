@@ -55,6 +55,19 @@ export class AiUnavailable extends HttpError {}
 
 type Opts = { json?: boolean; maxTokens?: number; temperature?: number; timeoutMs?: number };
 
+async function providerReason(response: Response) {
+  try {
+    const raw = await boundedBody(response, 20_000);
+    const j = JSON.parse(raw) as { error?: { message?: string } | string } | { error?: { message?: string } }[];
+    const e = Array.isArray(j) ? j[0]?.error : j.error;
+    const msg = typeof e === "string" ? e : e?.message || "";
+    // Never echo anything that looks like a key back.
+    return msg.replace(/(AIza|gsk_)[\w-]+/g, "***").replace(/\s+/g, " ").slice(0, 220);
+  } catch {
+    return "";
+  }
+}
+
 async function callOnce(p: Provider, model: string, messages: ChatMessage[], opts: Opts) {
   let response: Response;
   try {
@@ -74,11 +87,16 @@ async function callOnce(p: Provider, model: string, messages: ChatMessage[], opt
   } catch {
     throw new AiUnavailable(503, `${p.name} is unreachable right now.`);
   }
-  if (response.status === 404) throw new AiUnavailable(404, `${p.name} model ${model} is not available.`);
-  if (response.status === 429) throw new AiUnavailable(429, "The free AI limit is reached for now. Please try again later.");
-  if (response.status === 400 || response.status === 401 || response.status === 403)
-    throw new AiUnavailable(503, `The ${p.name} key was rejected. Check it in Vercel → Environment Variables.`);
-  if (!response.ok) throw new AiUnavailable(503, `${p.name} is temporarily unavailable.`);
+  if (!response.ok) {
+    // Keep the provider's own short reason ("API key not valid", "API not enabled…") for the admin test.
+    const reason = await providerReason(response);
+    const tail = reason ? ` (${p.name} says: ${reason})` : "";
+    if (response.status === 404) throw new AiUnavailable(404, `${p.name} model ${model} is not available.${tail}`);
+    if (response.status === 429) throw new AiUnavailable(429, `The free AI limit is reached for now.${tail}`);
+    if (response.status === 400 || response.status === 401 || response.status === 403)
+      throw new AiUnavailable(503, `The ${p.name} key was rejected. Check it in Vercel → Environment Variables.${tail}`);
+    throw new AiUnavailable(503, `${p.name} is temporarily unavailable (HTTP ${response.status}).${tail}`);
+  }
   const data = JSON.parse(await boundedBody(response, 200_000)) as {
     choices?: { message?: { content?: string } }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -116,3 +134,27 @@ export async function aiChat(messages: ChatMessage[], opts: Opts = {}) {
 
 /** Back-compat name used across the codebase. */
 export const groqChat = aiChat;
+
+/** Admin "Test AI connection": one tiny request per configured provider, with the provider's reason on failure. */
+export async function aiDiagnose() {
+  const out: { provider: string; model: string; ok: boolean; message: string }[] = [];
+  for (const p of aiProviders()) {
+    let done = false;
+    for (const model of p.models) {
+      try {
+        const r = await callOnce(p, model, [{ role: "user", content: "Reply with the single word OK." }], { maxTokens: 5, timeoutMs: 15000 });
+        out.push({ provider: p.name, model, ok: true, message: `Working. Reply: ${r.text.slice(0, 40)}` });
+        done = true;
+        break;
+      } catch (error) {
+        const e = error instanceof AiUnavailable ? error : new AiUnavailable(503, "Unexpected error.");
+        if (e.status === 404) continue;
+        out.push({ provider: p.name, model, ok: false, message: e.message });
+        done = true;
+        break;
+      }
+    }
+    if (!done) out.push({ provider: p.name, model: p.models.join(", "), ok: false, message: "None of the model names is available for this key." });
+  }
+  return out;
+}

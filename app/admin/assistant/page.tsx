@@ -21,7 +21,7 @@ import {
   Pagination,
 } from "@/components/admin/ui";
 import { SubmitButton } from "@/components/admin/confirm";
-import { saveAssistant } from "./actions";
+import { saveAssistant, testAi } from "./actions";
 
 export const metadata = { title: "Assistant" };
 
@@ -61,6 +61,15 @@ export default async function AssistantAdmin({
       </PageHeader>
       <Notice message={raw.notice} tone="ok" />
       <Notice message={raw.error} tone="bad" />
+      {manage && (
+        <form action={testAi} className="admin-card">
+          <p>
+            <strong>Free AI:</strong> {aiLabel()}. Press the button to send one tiny test question and see the
+            provider&apos;s exact answer (for example &quot;API key not valid&quot;).
+          </p>
+          <button className="admin-button">Test AI connection</button>
+        </form>
+      )}
       <div className="admin-grid">
         <div className="admin-card admin-stat">
           <span>Questions today</span>

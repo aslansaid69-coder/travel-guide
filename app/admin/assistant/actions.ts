@@ -4,6 +4,7 @@ import { authorize } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
 import { back, failure, formObject, isRedirect } from "@/lib/admin/form";
 import { database } from "@/lib/db";
+import { aiDiagnose } from "@/lib/ai/groq";
 import {
   assistantSettingsSchema,
   DEFAULT_PROMPT,
@@ -59,4 +60,23 @@ export async function deleteConversation(formData: FormData) {
     back(`/admin/assistant/${id}`, failure(error), "bad");
   }
   back("/admin/assistant", "Conversation deleted.");
+}
+
+/** Sends one tiny request to each configured free AI and reports the provider's answer. */
+export async function testAi() {
+  let message = "";
+  let ok = false;
+  try {
+    const actor = await authorize("assistant.manage");
+    const results = await aiDiagnose();
+    ok = results.some((r) => r.ok);
+    message = results.length
+      ? results.map((r) => `${r.ok ? "✓" : "✗"} ${r.provider} (${r.model}): ${r.message}`).join("  ·  ")
+      : "No AI key found. Add GEMINI_API_KEY (aistudio.google.com) or GROQ_API_KEY (console.groq.com) in Vercel → Settings → Environment Variables, then Redeploy.";
+    await recordAudit(actor, "assistant.ai.test", "assistant", { ok });
+  } catch (error) {
+    if (isRedirect(error)) throw error;
+    back("/admin/assistant", failure(error), "bad");
+  }
+  back("/admin/assistant", message, ok ? "ok" : "bad");
 }
