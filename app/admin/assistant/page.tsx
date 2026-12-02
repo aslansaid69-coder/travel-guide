@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/roles";
 import { database } from "@/lib/db";
-import { aiConfigured, GROQ_MODEL } from "@/lib/ai/groq";
+import { aiConfigured, aiLabel } from "@/lib/ai/groq";
 import { assistantSettings, GROUNDING_RULES } from "@/lib/assistant/settings";
 import {
   likePattern,
@@ -55,7 +55,7 @@ export default async function AssistantAdmin({
             : s.mode === "bot"
               ? "Current-site bot · no API key"
               : aiConfigured()
-                ? `Optional AI · ${GROQ_MODEL}`
+                ? `AI · ${aiLabel()}`
                 : "Bot fallback · AI key missing"}
         </Badge>
       </PageHeader>

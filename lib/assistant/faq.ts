@@ -179,11 +179,18 @@ export type Searchable = {
   category: string;
   description: string;
 };
+/** Everyday words that must never select a place by themselves ("can" ≠ "Canyon"). */
+const STOP = new Set(
+  "can could would will the and for with you your are how what when where which who why there their this that from have has any some want need near about into get see let our its was were does did one two lot much many very also just like rent buy shop ".concat(
+    "как что где когда это для есть или там тут мне нам вам все она они его ещё еще можно нужно хочу хотим какой какая какие сколько очень ",
+    "қалай қайда бар жоқ үшін және мен сен біз сіз осы ол",
+  ).split(/\s+/).filter(Boolean),
+);
 const words = (s: string) =>
   s
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 3 && !STOP.has(w));
 
 /** Places whose names (all languages), category or description match the message. */
 export function rankPlaces<T extends Searchable>(
@@ -199,8 +206,10 @@ export function rankPlaces<T extends Searchable>(
     let s = 0;
     for (const w of q) {
       const stem = w.slice(0, Math.max(4, w.length - 2));
-      if (names.some((n) => n.startsWith(stem))) s += 5;
-      else if (rest.some((n) => n.startsWith(stem))) s += 1;
+      // 3-letter words must match a whole word; longer ones may match a word start (stems/inflections).
+      const hit = (n: string) => (w.length < 4 ? n === w : n.startsWith(stem));
+      if (names.some(hit)) s += 5;
+      else if (rest.some(hit)) s += 1;
     }
     return { p, s };
   });

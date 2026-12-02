@@ -24,4 +24,8 @@ test("rankPlaces matches names in any language and ignores noise", () => {
   assert.deepEqual(rankPlaces("сколько стоит Чарынский каньон", places).map((p) => p.id), ["charyn"]);
   assert.deepEqual(rankPlaces("Kok Tobe tickets", places).map((p) => p.id), ["kok-tobe"]);
   assert.deepEqual(rankPlaces("hello", places), []);
+  // Everyday words never pick a place: "can" is not "Canyon", "with" is not in a name.
+  assert.deepEqual(rankPlaces("Can I rent a drone with a pilot for a wedding shoot?", places), []);
+  assert.deepEqual(rankPlaces("Can you help me?", places), []);
+  assert.deepEqual(rankPlaces("charyn canyon tour", places).map((p) => p.id), ["charyn"]);
 });
