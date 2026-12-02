@@ -11,7 +11,8 @@ type Body = { model: string; messages: { role: string; content: string }[] };
 const requests: Body[] = [];
 let status = 200;
 /** Fake Gemini: the first configured model is "retired" (404); the fallback model answers. */
-const geminiStatus = (model: string) => (model === "gemini-retired" ? 404 : 200);
+let geminiReject = false;
+const geminiStatus = (model: string) => (geminiReject ? 400 : model === "gemini-retired" ? 404 : 200);
 
 async function readBody(req: IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -21,7 +22,9 @@ async function readBody(req: IncomingMessage) {
 const server = createServer(async (req, res) => {
   const b = await readBody(req);
   requests.push(b);
-  res.writeHead(b.model.startsWith("gemini") ? geminiStatus(b.model) : status, { "content-type": "application/json" });
+  const code = b.model.startsWith("gemini") ? geminiStatus(b.model) : status;
+  res.writeHead(code, { "content-type": "application/json" });
+  if (code === 400) return res.end(JSON.stringify([{ error: { message: "API key not valid. Please pass a valid API key. AIzaSyFAKE123" } }]));
   res.end(JSON.stringify({ choices: [{ message: { content: reply } }], usage: { prompt_tokens: 50, completion_tokens: 9 } }));
 });
 
@@ -128,4 +131,19 @@ test("Google Gemini key: answers alone, and takes over when Groq hits its free l
   delete process.env.GROQ_API_KEY;
   delete process.env.GEMINI_MODEL;
   status = 200;
+});
+
+test("admin AI test shows the provider's own reason and never echoes a key", async () => {
+  const { aiDiagnose } = await import("../../lib/ai/groq");
+  process.env.GEMINI_BASE_URL = process.env.GROQ_BASE_URL;
+  process.env.GEMINI_API_KEY = "test-google-key";
+  geminiReject = true;
+  const [r] = await aiDiagnose();
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Google Gemini says: API key not valid/);
+  assert.doesNotMatch(r.message, /AIzaSyFAKE/);
+  geminiReject = false;
+  const [ok] = await aiDiagnose();
+  assert.equal(ok.ok, true);
+  delete process.env.GEMINI_API_KEY;
 });
