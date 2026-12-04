@@ -10,3 +10,4 @@ out/
 
 # Graphify knowledge graph (rebuilt locally, never committed)
 graphify-out/
+.vercel

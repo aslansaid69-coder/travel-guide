@@ -29,6 +29,15 @@ Output lives in `graphify-out/` (git-ignored; `GRAPH_REPORT.md` = overview). `.g
 - Production migrations run automatically on Vercel production builds (`vercel.json` → `npm run vercel-build`
   → `scripts/predeploy.ts`). If a build cannot reach the DB the deploy fails and the old version keeps serving.
 
+## Environments (Dec 2026)
+
+- Vercel team `atik24`, project `almaty-travel-guide` (Hobby plan). CLI: `vercel link --project almaty-travel-guide --scope atik24`,
+  `vercel env ls`, `vercel logs`. Secret values are write-only (`vercel env pull` returns placeholders for sensitive vars).
+- Neon project `old-dream-49782525`: branch `production` (default) → Vercel Production; branch `preview`
+  (`br-late-leaf-b907grlp`) → Vercel Preview (`DATABASE_URL*`, own `NEON_AUTH_COOKIE_SECRET`/`CRON_SECRET`,
+  `PREVIEW_MIGRATE=true` so preview builds migrate only that branch). Local dev uses Postgres + the Neon HTTP shim.
+- App-level error pages: `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`, `app/loading.tsx`.
+
 ## Stack
 
 - **Next.js 16.4 (App Router) + React 19.3 + TypeScript (strict) + Tailwind CSS 4.** Next 16 differs from older versions:

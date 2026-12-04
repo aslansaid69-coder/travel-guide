@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...[
       "explore",
       "plan",
+      "contact",
       "emergency",
       "privacy",
       "guides",

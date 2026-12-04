@@ -40,6 +40,9 @@ export function HubFooter() {
       <a href="/emergency">
         <T>Emergency help</T>
       </a>
+      <a href="/contact">
+        <T ru="Контакты" kk="Байланыс">Contact</T>
+      </a>
       <a href="/terms">Terms</a>
       <a href="/deals">Deals</a>
       <a href="/guide">Guide workspace</a>
