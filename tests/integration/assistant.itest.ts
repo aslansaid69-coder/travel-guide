@@ -12,13 +12,19 @@ type GeminiBody = {
   contents: { role: string; parts: { text?: string; functionCall?: unknown; functionResponse?: { name: string; response: { result: unknown } } }[] }[];
   systemInstruction?: { parts: { text: string }[] };
   tools?: { functionDeclarations: { name: string }[] }[];
-  generationConfig?: { temperature?: number; maxOutputTokens?: number };
+  generationConfig?: { temperature?: number; maxOutputTokens?: number; thinkingConfig?: { thinkingBudget?: number; thinkingLevel?: string } };
 };
 const requests: Body[] = [];
 const geminiRequests: { model: string; url: string; body: GeminiBody }[] = [];
 let status = 200;
 /** Fake Gemini (native API used by the Google Gen AI SDK). A "retired" model answers 404. */
 let geminiReject = false;
+/** Model names that answer 404 ("no longer available to new users"). */
+const retired = new Set(["gemini-retired"]);
+/** What GET /models returns (the key's own model list). */
+let modelList: { name: string; supportedActions: string[] }[] = [];
+/** Models that refuse a thinking setting with HTTP 400. */
+const noThinking = new Set<string>();
 let geminiLimit = false;
 /** When set, Gemini first asks to call this tool, then answers with `reply`. */
 let geminiToolCall: { name: string; args: Record<string, unknown> } | null = null;
@@ -30,6 +36,10 @@ async function readJson(req: IncomingMessage) {
 }
 const server = createServer(async (req, res) => {
   const body = await readJson(req);
+  if (req.method === "GET" && /\/models(\?|$)/.test(req.url || "")) {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ models: modelList }));
+  }
   const gm = /\/models\/([^/:]+):generateContent/.exec(req.url || "");
   if (gm) {
     const model = gm[1];
@@ -40,7 +50,9 @@ const server = createServer(async (req, res) => {
     };
     if (geminiReject) return send(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key. AIzaSyFAKE123", status: "INVALID_ARGUMENT" } });
     if (geminiLimit) return send(429, { error: { code: 429, message: "Resource has been exhausted", status: "RESOURCE_EXHAUSTED" } });
-    if (model === "gemini-retired") return send(404, { error: { code: 404, message: "models/gemini-retired is not found", status: "NOT_FOUND" } });
+    if (retired.has(model)) return send(404, { error: { code: 404, message: `This model models/${model} is no longer available to new users.`, status: "NOT_FOUND" } });
+    if (noThinking.has(model) && (body as GeminiBody).generationConfig?.thinkingConfig)
+      return send(400, { error: { code: 400, message: "Thinking level is not supported for this model.", status: "INVALID_ARGUMENT" } });
     const answered = (body as GeminiBody).contents.some((c) => c.parts.some((p) => p.functionResponse));
     if (geminiToolCall && !answered)
       return send(200, { candidates: [{ content: { role: "model", parts: [{ functionCall: geminiToolCall }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 5 } });
@@ -174,7 +186,8 @@ test("Gemini (official SDK): system instruction, history, low temperature, token
   assert.ok(d.tools.includes("gemini") && d.tools.includes("estimate_tour"), d.tools.join());
   const calls = geminiRequests.slice(-3);
   assert.equal(calls[0].model, "gemini-retired");
-  assert.equal(calls[1].model, "gemini-2.5-flash", "retired model → next model");
+  assert.equal(calls[1].model, "gemini-3.5-flash", "retired model → next model");
+  assert.equal(calls[1].body.generationConfig!.thinkingConfig!.thinkingLevel, "MINIMAL", "3.x: minimal thinking for fast answers");
   const first = calls[1].body;
   assert.match(first.systemInstruction!.parts[0].text, /travel assistant of the "Almaty, with love" website/);
   assert.match(first.systemInstruction!.parts[0].text, /Reply in: Russian/);
@@ -190,6 +203,38 @@ test("Gemini (official SDK): system instruction, history, low temperature, token
   delete process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_MODEL;
   reply = "Kok Tobe is lovely at sunset. Approximate price only.";
+});
+
+test("every known Gemini name retired: the key's own model list is used (newest Flash, no preview/embedding)", async () => {
+  process.env.GEMINI_API_KEY = "test-google-key";
+  process.env.GEMINI_BASE_URL = process.env.GROQ_BASE_URL;
+  const { geminiModels, geminiChat, rankFlashModels } = await import("../../lib/ai/gemini");
+  for (const m of geminiModels()) retired.add(m);
+  modelList = [
+    { name: "models/text-embedding-004", supportedActions: ["embedContent"] },
+    { name: "models/gemini-9.0-flash", supportedActions: ["generateContent"] },
+    { name: "models/gemini-9.1-flash-lite", supportedActions: ["generateContent"] },
+    { name: "models/gemini-9.1-flash", supportedActions: ["generateContent"] },
+    { name: "models/gemini-9.1-flash-image-preview", supportedActions: ["generateContent"] },
+  ];
+  assert.deepEqual(rankFlashModels(modelList), ["gemini-9.1-flash", "gemini-9.1-flash-lite", "gemini-9.0-flash"]);
+  noThinking.add("gemini-9.1-flash");
+  reply = "Hello from the newest Flash.";
+  const r = await geminiChat({ system: "s", history: [], user: "hi" });
+  assert.equal(r.model, "gemini-9.1-flash");
+  assert.equal(r.text, "Hello from the newest Flash.");
+  const last = geminiRequests.at(-1)!;
+  assert.equal(last.model, "gemini-9.1-flash");
+  assert.equal(last.body.generationConfig?.thinkingConfig, undefined, "a model that refuses thinking is retried without it");
+  // The working model is remembered and tried first next time.
+  assert.equal(geminiModels()[0], "gemini-9.1-flash");
+  const before = geminiRequests.length;
+  await geminiChat({ system: "s", history: [], user: "hi again" });
+  assert.deepEqual(geminiRequests.slice(before).map((x) => x.model), ["gemini-9.1-flash", "gemini-9.1-flash"], "straight to the working model (thinking retry included)");
+  for (const m of [...retired]) if (m !== "gemini-retired") retired.delete(m);
+  noThinking.clear();
+  reply = "Kok Tobe is lovely at sunset. Approximate price only.";
+  delete process.env.GEMINI_API_KEY;
 });
 
 test("Gemini rate limit → Groq answers; both down → built-in answer, never an error", async () => {
