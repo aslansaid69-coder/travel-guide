@@ -8,7 +8,13 @@ export const metadata = {
   title: "Explore Almaty",
   alternates: { canonical: "/explore" },
 };
-export default async function Explore() {
+export default async function Explore({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  const raw = (await searchParams).q;
+  const initialQuery = (Array.isArray(raw) ? raw[0] : raw || "").slice(0, 80);
   const items = await catalog().catch(() => []);
   const schema = {
     "@context": "https://schema.org",
@@ -51,7 +57,7 @@ export default async function Explore() {
             </T>
           </p>
         </div>
-        <Catalog initialItems={items} />
+        <Catalog initialItems={items} initialQuery={initialQuery} />
         <Newsletter />
       </main>
       <HubFooter />

@@ -476,6 +476,7 @@ export function TourBuilder({
         <div
           className="tour-progress"
           role="progressbar"
+          aria-label={t(lang, "Booking progress", "Прогресс бронирования", "Брондау барысы")}
           aria-valuemin={1}
           aria-valuemax={6}
           aria-valuenow={step}

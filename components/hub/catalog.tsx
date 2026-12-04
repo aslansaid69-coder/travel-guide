@@ -228,15 +228,18 @@ export function Catalog({
   onAdd,
   compact = false,
   loading = false,
+  initialQuery = "",
 }: {
   initialItems?: CatalogItem[];
+  /** Pre-filled search, e.g. from the home page hero (/explore?q=…). */
+  initialQuery?: string;
   onAdd?: (i: CatalogItem) => void;
   compact?: boolean;
   loading?: boolean;
 }) {
   const [loadedItems, setItems] = useState<CatalogItem[]>([]),
     [category, setCategory] = useState("all"),
-    [query, setQuery] = useState(""),
+    [query, setQuery] = useState(initialQuery),
     [view, setView] = useState("list"),
     [message, setMessage] = useState("");
   const t = useT();
@@ -254,9 +257,9 @@ export function Catalog({
       items.filter(
         (i) =>
           (category === "all" || i.category === category) &&
-          `${i.name} ${i.nameRu} ${i.description}`
+          `${i.name} ${i.nameRu} ${i.nameKk} ${i.category} ${i.region} ${i.description}`
             .toLowerCase()
-            .includes(query.toLowerCase()),
+            .includes(query.trim().toLowerCase()),
       ),
     [items, category, query],
   );
@@ -268,6 +271,7 @@ export function Catalog({
         <label className="hub-search">
           <span className="sr-only">{t("Search places")}</span>
           <input
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("Search places")}

@@ -12,6 +12,10 @@ const config: NextConfig = {
     "/api/hub/[...path]": ["./assets/fonts/**/*"],
     "/api/platform/[...path]": ["./assets/fonts/**/*"],
   },
+  async redirects() {
+    // There is no separate places index: the catalog lives at /explore.
+    return [{ source: "/places", destination: "/explore", permanent: true }];
+  },
   async headers() {
     const cameraHosts = [
       "ipcam.kz",
