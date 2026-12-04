@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HomeTour } from "@/components/tours/home-tour";
+import { HeroSearch } from "@/components/hero-search";
 import Image from "next/image";
 import {
   ArrowDown,
@@ -111,6 +112,7 @@ export default async function Home() {
                 Come for the mountains. Stay for everything else.
               </T>
             </p>
+            <HeroSearch />
             <div className="hero-actions">
               <Link href="/build" className="button button-accent">
                 <T ru="Собрать тур" kk="Тур құрастыру">
