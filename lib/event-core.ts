@@ -18,6 +18,8 @@ export type TravelEvent = {
   sourceName: string;
   sourceUrl: string;
   verifiedAt?: string;
+  /** Price as written by staff, e.g. "from 5 000 ₸". Never estimated. */
+  priceText?: string;
 };
 export type EventSource = {
   id: string;
@@ -86,7 +88,9 @@ export function normalizeEvent(value: unknown): TravelEvent | null {
   const localImage =
     !placeholder &&
     typeof e.image === "string" &&
-    /^\/images\/[\w/-]+\.(jpg|png|webp)$/.test(e.image);
+    (/^\/images\/[\w/-]+\.(jpg|png|webp)$/.test(e.image) ||
+      // Staff uploads (Vercel Blob, re-encoded and EXIF-stripped by lib/uploads.ts).
+      /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/events\/[\w-]+\.webp$/.test(e.image));
   const art = eventArt(String(e.category), String(e.title), String(e.place), typeof e.titleRu === "string" ? e.titleRu : "");
   return {
     id: e.id as string,
@@ -113,6 +117,7 @@ export function normalizeEvent(value: unknown): TravelEvent | null {
     imageLabel:
       localImage && typeof e.imageLabel === "string" ? e.imageLabel : art.imageLabel,
     verifiedAt: typeof e.verifiedAt === "string" ? e.verifiedAt : undefined,
+    ...(typeof e.priceText === "string" && e.priceText.trim() ? { priceText: e.priceText.trim().slice(0, 120) } : {}),
   };
 }
 export function parseEventFeed(

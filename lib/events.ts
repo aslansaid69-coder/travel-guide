@@ -3,10 +3,23 @@ import { normalizeEvent, type TravelEvent } from "./event-core";
 import { visibleEvents } from "./event-view";
 import { readSnapshot } from "./updates/store";
 import { database } from "./db";
+import { upcomingEvents } from "./events-db/store";
 export async function getEvents() {
   const fallback = seed
     .map(normalizeEvent)
     .filter((e): e is TravelEvent => !!e);
+  try {
+    // The events table (filled daily by /api/cron/events and by staff) is the source of truth once it has rows.
+    const table = await upcomingEvents(60);
+    if (table)
+      return {
+        events: table,
+        fetchedAt: (await database()`SELECT max(finished_at) AS t FROM cron_runs WHERE job='events' AND ok`)[0]?.t ?? null,
+        warnings: [] as string[],
+      };
+  } catch {
+    /* Table not migrated yet or DB unavailable: fall back to snapshots below. */
+  }
   try {
     const [snapshot, automatic] = await Promise.all([
       readSnapshot<TravelEvent[]>("events.curated"),

@@ -15,7 +15,7 @@ export function uploadsConfigured() {
  * Validates an uploaded image, re-encodes it (max 1600 px, WebP, EXIF/GPS removed)
  * and stores it in Vercel Blob (free tier). Returns the public URL.
  */
-export async function uploadImage(file: unknown, folder: "places" | "reviews" | "guides") {
+export async function uploadImage(file: unknown, folder: "places" | "reviews" | "guides" | "events") {
   if (!uploadsConfigured())
     throw new HttpError(503, "Photo upload is not set up yet: add BLOB_READ_WRITE_TOKEN in Vercel (Storage → Blob).");
   if (!(file instanceof File) || file.size === 0) throw new HttpError(400, "Choose a photo to upload.");
