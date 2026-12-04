@@ -137,12 +137,12 @@ test("bot preserves guide price units and does not imply availability", () => {
   const empty = knowledgeAnswer({ guides: [], unavailable: [] }, "en");
   assert(empty.includes("No guide is published"));
 });
-test("booking and payment bot answers describe a request and verified offline payment", () => {
-  assert(
-    bestFaq("How do I book?")?.answer.en.includes("not a confirmed booking"),
-  );
+test("booking and payment bot answers describe the current builder and confirmed-only payment", () => {
+  const book = bestFaq("How do I book?")!.answer.en;
+  assert(book.includes("/build") && book.includes("prepayment"));
   const answer = bestFaq("How do I pay by card?")!.answer.en;
-  assert(answer.includes("after verifying receipt"));
+  assert(answer.includes("only after the payment is confirmed"));
+  assert(answer.includes("Never send card numbers"));
   assert(!answer.includes("We accept bank cards"));
 });
 

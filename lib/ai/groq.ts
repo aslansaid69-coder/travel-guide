@@ -1,6 +1,7 @@
 import "server-only";
 import { boundedBody } from "@/lib/updates/body";
-import { HttpError } from "@/lib/hub/security";
+import { AiUnavailable } from "./errors";
+import { geminiConfigured, geminiDiagnose, geminiModels } from "./gemini";
 
 /**
  * Free AI providers behind one OpenAI-compatible chat call. Server-only: keys never reach the browser.
@@ -41,19 +42,22 @@ export function aiProviders(): Provider[] {
   return list;
 }
 
-export const aiConfigured = () => aiProviders().length > 0;
-/** Human label of the configured AI, e.g. "Google Gemini · gemini-flash-latest". */
+export const aiConfigured = () => aiProviders().length > 0 || geminiConfigured();
+/** Human label of the configured AI, e.g. "Google Gemini · gemini-2.5-flash → Groq · llama…". */
 export const aiLabel = () =>
-  aiProviders()
-    .map((p) => `${p.name} · ${p.models[0]}`)
-    .join(" → ") || "not configured";
+  [
+    ...(geminiConfigured() ? [`Google Gemini · ${geminiModels()[0]}`] : []),
+    ...aiProviders()
+      .filter((p) => p.id === "groq")
+      .map((p) => `${p.name} · ${p.models[0]}`),
+  ].join(" → ") || "not configured";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 export type AiProviderId = Provider["id"];
 
-export class AiUnavailable extends HttpError {}
+export { AiUnavailable };
 
-type Opts = { json?: boolean; maxTokens?: number; temperature?: number; timeoutMs?: number };
+type Opts = { json?: boolean; maxTokens?: number; temperature?: number; timeoutMs?: number; only?: Provider["id"][] };
 
 async function providerReason(response: Response) {
   try {
@@ -112,7 +116,7 @@ async function callOnce(p: Provider, model: string, messages: ChatMessage[], opt
 
 /** One chat completion from the first free provider that answers. */
 export async function aiChat(messages: ChatMessage[], opts: Opts = {}) {
-  const providers = aiProviders();
+  const providers = aiProviders().filter((p) => !opts.only || opts.only.includes(p.id));
   if (!providers.length)
     throw new AiUnavailable(
       503,
@@ -138,7 +142,8 @@ export const groqChat = aiChat;
 /** Admin "Test AI connection": one tiny request per configured provider, with the provider's reason on failure. */
 export async function aiDiagnose() {
   const out: { provider: string; model: string; ok: boolean; message: string }[] = [];
-  for (const p of aiProviders()) {
+  if (geminiConfigured()) out.push(await geminiDiagnose());
+  for (const p of aiProviders().filter((x) => x.id === "groq")) {
     let done = false;
     for (const model of p.models) {
       try {

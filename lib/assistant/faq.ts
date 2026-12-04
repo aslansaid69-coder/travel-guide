@@ -18,9 +18,9 @@ export const FAQ: FaqEntry[] = [
       "сәлем",
     ],
     answer: {
-      en: "I’m Almaty with Love, your site bot. I read current published places, prices, guides, weather and events. Ask a question, or send a plan through /plan to talk with our human team.",
-      ru: "Я Almaty with Love, бот сайта. Читаю актуальные опубликованные места, цены, гидов, погоду и события. Через /plan можно написать команде.",
-      kk: "Мен Almaty with Love сайт ботымын. Жарияланған орындар, бағалар, гидтер, ауа райы және іс-шараларды оқимын. /plan арқылы командаға жаза аласыз.",
+      en: "Hi! I'm the Almaty, with love travel assistant. I can help you choose places, build a tour, check an approximate price, pick a guide or find events.",
+      ru: "Привет! Я помощник сайта Almaty, with love. Помогу выбрать места, собрать тур, узнать примерную цену, подобрать гида или найти события.",
+      kk: "Сәлем! Мен Almaty, with love сайтының көмекшісімін. Орын таңдауға, тур құрастыруға, бағаны білуге, гид табуға көмектесемін.",
     },
   },
   {
@@ -39,9 +39,9 @@ export const FAQ: FaqEntry[] = [
       "тапсырыс",
     ],
     answer: {
-      en: "Open /build, select places and travellers, then choose “Request this trip”. Send your contact details to open a private conversation. The team confirms availability, sends a quote and agrees payment with you. A request is not a confirmed booking.",
-      ru: "Откройте /build, выберите места и гостей и отправьте заявку. Откроется личный чат с командой: согласуйте маршрут, итоговую цену и оплату. Заявка ещё не подтверждает бронь.",
-      kk: "/build бетінен орындар мен адам санын таңдап, өтінім жіберіңіз. Жеке чатта команда маршрут, баға және төлемді келіседі. Өтінім броньды растамайды.",
+      en: "Open /build: choose places, a date and the number of people, optionally a guide, then press Book. You pay a prepayment (online if available, or by Kaspi/bank transfer). The booking turns Paid, then the guide confirms the day plan.",
+      ru: "Откройте /build: выберите места, дату и число людей, при желании гида, и нажмите «Забронировать». Затем внесите предоплату (онлайн, если доступно, или переводом Kaspi/на счёт). Бронь станет «Оплачено», потом гид подтвердит план дня.",
+      kk: "/build бетін ашыңыз: орындарды, күнді және адам санын таңдаңыз, қаласаңыз гидті, сосын «Брондау» басыңыз. Алдын ала төлем жасаңыз (онлайн немесе Kaspi аударымымен). Бронь «Төленді» болады, сосын гид жоспарды растайды.",
     },
   },
   {
@@ -81,9 +81,9 @@ export const FAQ: FaqEntry[] = [
       "қайтару",
     ],
     answer: {
-      en: "Agree payment with the team in your private trip conversation. After approving the final quote, choose pay on arrival if offered. The owner records cash or a bank transfer only after verifying receipt. Never send card numbers, CVV codes or passwords. This site does not move money for offline payments; bank fees may apply.",
-      ru: "Согласуйте оплату с командой в личном чате поездки. После одобрения цены выберите оплату при встрече, если она доступна. Владелец отмечает наличные или перевод только после проверки получения. Не отправляйте данные карты, CVV и пароли. Возможны комиссии банка.",
-      kk: "Төлемді жеке чатта командамен келісіңіз. Бағаны мақұлдаған соң, қолжетімді болса, кездескенде төлеуді таңдаңыз. Иесі ақшаның түскенін тексеріп тіркейді. Карта деректерін, CVV не құпиясөз жібермеңіз. Банк комиссиясы болуы мүмкін.",
+      en: "After booking, your booking page shows the prepayment: pay online (PayPal or card, when enabled) or by Kaspi/bank transfer with your booking number as the reference. The booking turns Paid only after the payment is confirmed. Never send card numbers, CVV codes or passwords in the chat.",
+      ru: "После бронирования на странице брони указана предоплата: оплатите онлайн (PayPal или картой, если включено) или переводом Kaspi/на счёт, указав номер брони. Бронь становится «Оплачено» только после подтверждения оплаты. Не отправляйте в чат данные карты, CVV или пароли.",
+      kk: "Брондаудан кейін бронь бетінде алдын ала төлем көрсетіледі: онлайн (PayPal не карта) немесе бронь нөмірімен Kaspi аударымы арқылы төлеңіз. Төлем расталғанда ғана бронь «Төленді» болады. Чатқа карта деректерін, CVV не құпиясөз жібермеңіз.",
     },
   },
   {

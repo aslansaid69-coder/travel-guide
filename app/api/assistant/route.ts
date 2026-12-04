@@ -131,8 +131,15 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof HttpError) return fail(error.status, error.message);
-    if (error instanceof z.ZodError)
-      return fail(400, "Please write a message of up to 2000 characters.");
+    if (error instanceof z.ZodError) {
+      const tooLong = error.issues.some((i) => i.code === "too_big");
+      return fail(
+        400,
+        tooLong
+          ? "Your message is too long — please keep it under 2000 characters. / Сообщение слишком длинное — до 2000 символов."
+          : "Please type your question. / Напишите ваш вопрос.",
+      );
+    }
     return fail(
       503,
       "The assistant is temporarily unavailable. Please try again in a moment.",
