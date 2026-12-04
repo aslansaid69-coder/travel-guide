@@ -88,14 +88,21 @@ test("OSM imports keep address, hours and the OSM id; only persisted fields are 
 });
 
 test("search, status filter, escaped wildcards", async () => {
-  const all = await listPlaces({ q: "state museum", status: "", page: 1 });
+  const all = await listPlaces({ q: "state museum", status: "", sort: "", page: 1 });
   assert.ok(all.rows.some((r) => r.item.id === "wiki-999001"));
-  const drafts = await listPlaces({ q: "", status: "draft", page: 1 });
+  const drafts = await listPlaces({ q: "", status: "draft", sort: "", page: 1 });
   assert.ok(drafts.rows.every((r) => r.item.status === "pending"));
-  const published = await listPlaces({ q: "", status: "published", page: 1 });
+  const published = await listPlaces({ q: "", status: "published", sort: "", page: 1 });
   assert.ok(published.total >= 7);
-  const none = await listPlaces({ q: "%_%", status: "", page: 1 });
+  const none = await listPlaces({ q: "%_%", status: "", sort: "", page: 1 });
   assert.equal(none.total, 0, "LIKE wildcards in the query are escaped");
+  const byName = await listPlaces({ q: "", status: "", sort: "name", page: 1 });
+  const names = byName.rows.map((r) => r.item.name);
+  assert.ok(names.length > 1);
+  for (let i = 1; i < names.length; i++)
+    assert.ok(names[i - 1].toLowerCase() <= names[i].toLowerCase() || /^[^a-z]/i.test(names[i - 1]), `name order: ${names[i - 1]} → ${names[i]}`);
+  const bogus = await listPlaces({ q: "", status: "", sort: "drop table", page: 1 });
+  assert.ok(bogus.total >= byName.total, "unknown sort keys fall back to the default");
 });
 
 test("slug uniqueness is enforced on update and publishing works", async () => {

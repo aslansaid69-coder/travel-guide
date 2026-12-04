@@ -4,6 +4,7 @@ import { database } from "@/lib/db";
 import {
   likePattern,
   listParams,
+  sortKey,
   offset,
   PAGE_SIZE,
   type SearchParams,
@@ -29,6 +30,8 @@ const STATUSES = [
   "partially_refunded",
 ] as const;
 
+const PAYMENT_SORTS = { new: "newest first", old: "oldest first", amount: "largest amount" };
+
 export default async function PaymentsPage({
   searchParams,
 }: {
@@ -41,9 +44,11 @@ export default async function PaymentsPage({
     : "";
   const sql = database();
   const like = likePattern(p.q);
+  const sort = sortKey(p, PAYMENT_SORTS);
+  const order = sort === "old" ? sql`t.created_at` : sort === "amount" ? sql`t.amount_minor DESC` : sql`t.created_at DESC`;
   const where = sql`(${p.q} = '' OR t.id ILIKE ${like} OR t.booking_id ILIKE ${like} OR t.provider_payment_id ILIKE ${like} OR b.email ILIKE ${like}) AND (${status} = '' OR t.status = ${status})`;
   const [rows, count, totals] = await Promise.all([
-    sql`SELECT t.*,b.email FROM tour_payments t JOIN tour_bookings b ON b.id=t.booking_id WHERE ${where} ORDER BY t.created_at DESC LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`,
+    sql`SELECT t.*,b.email FROM tour_payments t JOIN tour_bookings b ON b.id=t.booking_id WHERE ${where} ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`,
     sql`SELECT count(*)::int AS n FROM tour_payments t JOIN tour_bookings b ON b.id=t.booking_id WHERE ${where}`,
     sql`SELECT currency, sum(amount_minor - refunded_minor) FILTER (WHERE status IN ('paid','partially_refunded'))::bigint AS net, count(*) FILTER (WHERE status='paid')::int AS paid FROM tour_payments WHERE created_at > now() - interval '30 days' GROUP BY currency`,
   ]);
@@ -108,6 +113,7 @@ export default async function PaymentsPage({
         params={p}
         statuses={STATUSES}
         placeholder="Search payment, booking or email"
+        sorts={PAYMENT_SORTS}
       />
       <div className="admin-table-wrap">
         <table className="admin-table">

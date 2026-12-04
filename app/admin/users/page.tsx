@@ -2,7 +2,9 @@ import { requirePage } from "@/lib/auth/session";
 import { can, roleFromDatabase, ROLE_LABELS } from "@/lib/auth/roles";
 import { ownerEmails } from "@/lib/auth/owner";
 import { database } from "@/lib/db";
-import { likePattern, listParams, offset, PAGE_SIZE, type SearchParams } from "@/lib/admin/list";
+import { likePattern, listParams, offset, PAGE_SIZE, sortKey, type SearchParams } from "@/lib/admin/list";
+
+const USER_SORTS = { role: "staff first", new: "newest first", email: "email A–Z" };
 import { Badge, Empty, Filters, formatDate, Notice, PageHeader, Pagination } from "@/components/admin/ui";
 import { ConfirmButton } from "@/components/admin/confirm";
 import { setRole } from "./actions";
@@ -25,8 +27,10 @@ export default async function UsersPage({
   let total = 0;
   let error = "";
   try {
+    const sort = sortKey(p, USER_SORTS);
+    const order = sort === "new" ? sql`u."createdAt" DESC` : sort === "email" ? sql`u.email` : sql`(s.role IS NULL), s.role, u."createdAt" DESC`;
     const where = sql`(${p.q} = '' OR u.email ILIKE ${like} OR u.name ILIKE ${like}) AND (${roleFilter} = '' OR COALESCE(CASE WHEN s.role='manager' THEN 'admin' ELSE s.role END,'tourist') = ${roleFilter})`;
-    rows = await sql`SELECT u.id,u.name,u.email,u."emailVerified" AS verified,u."createdAt" AS created_at,s.role,s.updated_at FROM neon_auth."user" u LEFT JOIN staff_roles s ON s.user_id=u.id WHERE ${where} ORDER BY (s.role IS NULL), s.role, u."createdAt" DESC LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`;
+    rows = await sql`SELECT u.id,u.name,u.email,u."emailVerified" AS verified,u."createdAt" AS created_at,s.role,s.updated_at FROM neon_auth."user" u LEFT JOIN staff_roles s ON s.user_id=u.id WHERE ${where} ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`;
     total = Number(
       (await sql`SELECT count(*)::int AS n FROM neon_auth."user" u LEFT JOIN staff_roles s ON s.user_id=u.id WHERE ${where}`)[0]?.n || 0,
     );
@@ -43,7 +47,7 @@ export default async function UsersPage({
       />
       <Notice message={raw.notice} tone="ok" />
       <Notice message={raw.error || error} tone="bad" />
-      <Filters params={p} statuses={ROLE_FILTERS} placeholder="Search email or name" />
+      <Filters params={p} statuses={ROLE_FILTERS} placeholder="Search email or name" sorts={USER_SORTS} />
       <div className="admin-table-wrap">
         <table className="admin-table">
           <thead>
