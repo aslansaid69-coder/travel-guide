@@ -78,6 +78,13 @@ export async function startCheckout(booking: BookingRow, user: { id: string; ema
  * Amount and currency must match what we asked for; anything else is left for staff review.
  */
 export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
+  const outcome = await applyPaymentEventOnce(provider, e);
+  if (e.kind !== "ignored" && outcome !== "duplicate")
+    await database()`UPDATE payment_events SET outcome=${outcome}, amount_minor=${"amountMinor" in e ? e.amountMinor : null}, currency=${"currency" in e ? e.currency : null} WHERE provider=${provider} AND event_id=${e.eventId}`.catch(() => {});
+  return outcome;
+}
+
+async function applyPaymentEventOnce(provider: string, e: PaymentEvent) {
   if (e.kind === "ignored") return "ignored";
   const sql = database();
   const first = await sql`INSERT INTO payment_events(provider,event_id,type,booking_id) VALUES(${provider},${e.eventId},${e.kind},${e.bookingId}) ON CONFLICT DO NOTHING RETURNING event_id`;
@@ -99,11 +106,11 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
       await sql`UPDATE tour_bookings SET paid_minor=paid_minor+${credited} WHERE id=${e.bookingId}`;
       const prev = await transition(e.bookingId, "paid", `webhook:${provider}`, `Payment ${e.paymentId}`);
       const b = await getBooking(e.bookingId);
-      if (!prev && b && b.status === "cancelled") {
+      if (!prev && b && (b.status === "cancelled" || b.status === "expired")) {
         // Money arrived for a booking that had already expired/cancelled: never lose it silently.
         await transitionNote(b.id, `Payment ${e.paymentId} received after cancellation — refund or reinstate.`);
         if (process.env.ALERT_TO)
-          await notify(`tour-paid-cancelled:${b.id}:${e.paymentId}`, process.env.ALERT_TO, "Payment received for a cancelled booking", `Booking ${b.id} was cancelled before this payment arrived. Refund it or contact the traveller.\n${siteUrl}/admin/bookings/${b.id}`).catch(() => {});
+          await notify(`tour-paid-cancelled:${b.id}:${e.paymentId}`, process.env.ALERT_TO, "Payment received for a cancelled booking", `Booking ${b.id} was ${b.status} before this payment arrived. Refund it or contact the traveller.\n${siteUrl}/admin/bookings/${b.id}`).catch(() => {});
         return "paid-after-cancel";
       }
       if (b) {
@@ -111,7 +118,7 @@ export async function applyPaymentEvent(provider: string, e: PaymentEvent) {
           `tour-paid:${b.id}`,
           b.email,
           "Your Almaty tour payment was received",
-          `Thank you! We received your prepayment for the tour starting ${b.start_date}. Your guide will confirm shortly.\n${siteUrl}/bookings/${b.id}`,
+          `Thank you! We received your prepayment for the tour starting ${b.start_date}. Your guide will confirm shortly.\nBooking: ${siteUrl}/bookings/${b.id}\nReceipt: ${siteUrl}/bookings/${b.id}/receipt`,
         ).catch(() => {});
         if (process.env.ALERT_TO)
           await notify(`tour-paid-owner:${b.id}`, process.env.ALERT_TO, "New paid tour booking", `${b.id} · ${b.start_date}\n${siteUrl}/admin/bookings/${b.id}`).catch(() => {});
@@ -177,10 +184,48 @@ export async function recordTransferPayment(
       `tour-paid:${b.id}`,
       b.email,
       "Your Almaty tour payment was received",
-      `Thank you! We received your prepayment for the tour starting ${b.start_date}. We will confirm your guide shortly.\n${siteUrl}/bookings/${b.id}`,
+      `Thank you! We received your prepayment for the tour starting ${b.start_date}. We will confirm your guide shortly.\nBooking: ${siteUrl}/bookings/${b.id}\nReceipt: ${siteUrl}/bookings/${b.id}/receipt`,
     ).catch(() => {});
     await notifyGuide(b).catch(() => {});
   }
+}
+
+/**
+ * Owner records a refund that was ALREADY sent outside the system (Kaspi / bank transfer / cash)
+ * for a booking paid that way. Nothing is sent to any provider. Atomic; the amount can never
+ * exceed what is left to refund. A full refund moves the booking to "refunded".
+ */
+export async function recordManualRefund(
+  bookingId: string,
+  actorId: string,
+  input: { method: TransferMethod; reference: string; amountMinor: number },
+) {
+  const sql = database();
+  const manual = (
+    await sql`SELECT id FROM tour_payments WHERE booking_id=${bookingId} AND provider='manual' AND status IN ('paid','partially_refunded') ORDER BY created_at DESC LIMIT 1`
+  )[0];
+  if (!manual) throw new HttpError(409, "Only bookings paid by transfer or cash can be marked refunded by hand. Card/PayPal refunds go through the provider.");
+  const note = `Refund sent by ${input.method}${input.reference ? ` (ref ${input.reference})` : ""}: ${input.amountMinor / 100}`;
+  // One statement: the payment row and the timeline change only if the booking update matched.
+  const upd = await sql`
+    WITH bk AS (
+      UPDATE tour_bookings SET refunded_minor=refunded_minor+${input.amountMinor}, updated_at=now()
+      WHERE id=${bookingId} AND paid_minor-refunded_minor >= ${input.amountMinor}
+      RETURNING id, status, paid_minor, refunded_minor),
+    pay AS (
+      UPDATE tour_payments SET refunded_minor=LEAST(amount_minor, refunded_minor+${input.amountMinor}),
+        status=CASE WHEN refunded_minor+${input.amountMinor} >= amount_minor THEN 'refunded' ELSE 'partially_refunded' END, updated_at=now()
+      WHERE id=${String(manual.id)} AND EXISTS (SELECT 1 FROM bk)
+      RETURNING id),
+    ev AS (
+      INSERT INTO tour_booking_events(booking_id,from_status,to_status,actor,note)
+      SELECT id,status,status,${actorId},${note} FROM bk
+      RETURNING id)
+    SELECT paid_minor, refunded_minor FROM bk`;
+  if (!upd.length) throw new HttpError(400, "That is more than what is left to refund.");
+  const full = Number(upd[0].refunded_minor) >= Number(upd[0].paid_minor);
+  if (full) await transition(bookingId, "refunded", actorId, "Fully refunded (recorded by staff)");
+  return { full };
 }
 
 export async function refundBooking(bookingId: string, amountMinor: number, reason: string, actor: string) {
@@ -258,17 +303,17 @@ export async function notifyTraveller(bookingId: string, status: BookingStatus) 
 }
 
 /**
- * Cancels unpaid bookings whose hold expired and that have no checkout still open,
+ * Marks unpaid bookings 'expired' when their hold ran out and that have no checkout still open,
  * so dashboards stay accurate and guides are released. Runs from the 15-minute job.
  */
 export async function expirePendingBookings() {
   const rows = await database()`
     WITH gone AS (
-      UPDATE tour_bookings b SET status='cancelled', cancelled_at=now(), updated_at=now(), version=b.version+1, expires_at=NULL
+      UPDATE tour_bookings b SET status='expired', cancelled_at=now(), updated_at=now(), version=b.version+1, expires_at=NULL
       WHERE b.status='pending' AND b.expires_at < now()
         AND NOT EXISTS (SELECT 1 FROM tour_payments p WHERE p.booking_id=b.id AND p.status='created' AND p.created_at > now() - interval '40 minutes')
       RETURNING b.id)
     INSERT INTO tour_booking_events(booking_id,from_status,to_status,actor,note)
-    SELECT id,'pending','cancelled','system','Hold expired without payment' FROM gone RETURNING booking_id`;
+    SELECT id,'pending','expired','system','Hold expired without payment' FROM gone RETURNING booking_id`;
   return rows.length;
 }

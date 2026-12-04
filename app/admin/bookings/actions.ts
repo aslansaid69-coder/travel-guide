@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { authorize } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
 import { back, failure, isRedirect, parseForm } from "@/lib/admin/form";
-import { notifyTraveller, recordTransferPayment, refundBooking, transition, TRANSFER_METHODS } from "@/lib/tours/payments";
+import { notifyTraveller, recordManualRefund, recordTransferPayment, refundBooking, transition, TRANSFER_METHODS } from "@/lib/tours/payments";
 import { HttpError } from "@/lib/hub/security";
 
 const statusForm = z.object({
@@ -76,4 +76,25 @@ export async function markTransferPaid(formData: FormData) {
     back(path, failure(error), "bad");
   }
   back(path, "Payment recorded. The booking is now Paid and the traveller was notified.");
+}
+
+/** Owner records a refund already sent by Kaspi / bank / cash for a transfer-paid booking. */
+export async function markRefunded(formData: FormData) {
+  const id = String(formData.get("id") || "");
+  const path = `/admin/bookings/${encodeURIComponent(id)}`;
+  let full = false;
+  try {
+    const actor = await authorize("payments.refund");
+    if (actor.role !== "owner") throw new HttpError(403, "Only the owner records refunds sent by hand.");
+    const f = parseForm(transferForm, formData);
+    const amountMinor = Math.round(f.amount * 100);
+    ({ full } = await recordManualRefund(f.id, actor.id, { method: f.method, reference: f.reference, amountMinor }));
+    await recordAudit(actor, "booking.refund.manual", f.id, { method: f.method, reference: f.reference, amountMinor });
+    revalidatePath("/admin/bookings");
+    revalidatePath("/admin/payments");
+  } catch (error) {
+    if (isRedirect(error)) throw error;
+    back(path, failure(error), "bad");
+  }
+  back(path, full ? "Refund recorded. The booking is now Refunded." : "Partial refund recorded.");
 }
