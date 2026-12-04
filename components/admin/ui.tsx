@@ -56,11 +56,14 @@ export function Filters({
   params,
   statuses,
   placeholder = "Search…",
+  sorts,
   children,
 }: {
   params: ListParams;
   statuses?: readonly string[];
   placeholder?: string;
+  /** Sort options: key → label. The first key is the default. */
+  sorts?: Record<string, string>;
   children?: React.ReactNode;
 }) {
   return (
@@ -83,6 +86,15 @@ export function Filters({
         </select>
       )}
       {children}
+      {sorts && (
+        <select name="sort" defaultValue={params.sort in sorts ? params.sort : Object.keys(sorts)[0]} aria-label="Sort">
+          {Object.entries(sorts).map(([k, label]) => (
+            <option key={k} value={k}>
+              Sort: {label}
+            </option>
+          ))}
+        </select>
+      )}
       <button className="admin-button">Apply</button>
     </form>
   );

@@ -2,7 +2,7 @@ import "server-only";
 import { database } from "@/lib/db";
 import { itemSchema, type CatalogItem } from "@/lib/hub/types";
 import { HttpError } from "@/lib/hub/security";
-import { likePattern, offset, PAGE_SIZE, type ListParams } from "@/lib/admin/list";
+import { likePattern, offset, PAGE_SIZE, sortKey, type ListParams } from "@/lib/admin/list";
 import { uniqueSlug } from "./slug";
 import type { PlaceImport } from "./types";
 
@@ -17,13 +17,24 @@ const STATUS_FROM_LABEL: Record<string, CatalogItem["status"]> = {
 const parse = (row: Record<string, unknown>) =>
   itemSchema.parse({ ...(row.data as object), status: row.status });
 
+export const PLACE_SORTS = { updated: "recently updated", name: "name A–Z", status: "status", category: "category" } as const;
+
 export async function listPlaces(p: ListParams, category = "") {
   const sql = database();
+  const sort = sortKey(p, PLACE_SORTS);
+  const order =
+    sort === "name"
+      ? sql`data->>'name'`
+      : sort === "status"
+        ? sql`status, data->>'name'`
+        : sort === "category"
+          ? sql`data->>'category', data->>'name'`
+          : sql`updated_at DESC`;
   const status = STATUS_FROM_LABEL[p.status] ?? "";
   const like = likePattern(p.q);
   const where = sql`(${p.q} = '' OR data->>'name' ILIKE ${like} OR data->>'nameRu' ILIKE ${like} OR data->>'slug' ILIKE ${like} OR data->>'city' ILIKE ${like}) AND (${status} = '' OR status = ${status}) AND (${category} = '' OR data->>'category' = ${category})`;
   const [rows, count] = await Promise.all([
-    sql`SELECT data,status,updated_at FROM hub_catalog WHERE ${where} ORDER BY updated_at DESC LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`,
+    sql`SELECT data,status,updated_at FROM hub_catalog WHERE ${where} ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`,
     sql`SELECT count(*)::int AS n FROM hub_catalog WHERE ${where}`,
   ]);
   return {

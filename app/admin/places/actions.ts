@@ -348,3 +348,44 @@ export async function uploadPlacePhoto(
     return fail(error);
   }
 }
+
+const bulkPlacesSchema = z.object({
+  action: z.enum(["approved", "pending", "hidden"]),
+  ids: z
+    .union([z.string(), z.array(z.string())])
+    .transform((v) => (Array.isArray(v) ? v : [v]))
+    .pipe(z.array(z.string().trim().min(1).max(120)).min(1, "select at least one place").max(200)),
+  back: z.string().regex(/^\/admin\/places(\?[\w=&%.+-]*)?$/).catch("/admin/places"),
+});
+
+/** Publish / draft / hide several places at once. */
+export async function bulkPlaces(formData: FormData) {
+  let to = "/admin/places";
+  let n = 0;
+  let action = "";
+  try {
+    const actor = await authorize("places.write");
+    const v = bulkPlacesSchema.parse({
+      action: formData.get("action"),
+      ids: formData.getAll("ids").map(String),
+      back: formData.get("back"),
+    });
+    to = v.back;
+    action = v.action;
+    const sql = database();
+    const [rows] = await sql.transaction([
+      sql`UPDATE hub_catalog SET status=${v.action}, data = data || jsonb_build_object('status', ${v.action}::text), owner_edited=true, updated_at=now() WHERE id = ANY(${v.ids}) RETURNING id`,
+      auditQuery(actor, await auditContext(), `place.bulk.${v.action}`, v.ids.slice(0, 20).join(","), { count: v.ids.length }),
+    ]);
+    n = rows.length;
+  } catch (error) {
+    if (isRedirect(error)) throw error;
+    back(to, failure(error), "bad");
+  }
+  revalidatePath("/admin/places");
+  revalidatePath("/explore");
+  revalidatePath("/build");
+  revalidatePath("/");
+  const word = action === "approved" ? "published" : action === "pending" ? "moved to drafts" : "hidden";
+  back(to, `${n} place${n === 1 ? "" : "s"} ${word}.`);
+}
