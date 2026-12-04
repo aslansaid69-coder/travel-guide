@@ -9,6 +9,9 @@ import {
   aiConfigured,
   type ChatMessage,
 } from "@/lib/ai/groq";
+import { geminiChat, geminiConfigured } from "@/lib/ai/gemini";
+import { assistantTools } from "./gemini-tools";
+import { detectIntent, SMALLTALK } from "./intent";
 import { GROUNDING_RULES, type AssistantSettings } from "./settings";
 import {
   bestFaq,
@@ -38,9 +41,12 @@ export type AssistantEvent =
   | { type: "error"; message: string };
 
 /**
- * Simple, free assistant: find matching places in OUR database (+ a price estimate when
- * asked), then one Groq (Llama) call grounded in that data. When the key is missing, the
- * free limit is hit or the call fails, a built-in FAQ answer is returned instead.
+ * Travel assistant. Order of answers:
+ * 1. greetings / thanks / bye → short friendly reply (no AI call needed);
+ * 2. AI mode: Google Gemini (official SDK) with a system instruction and function calling into
+ *    OUR database (places, tour estimate, guides, events) → Groq as a second free provider;
+ * 3. built-in bot (FAQ + catalog + owner-taught answers) when AI is off, missing or rate-limited.
+ * Off-topic questions get a polite redirect; travel questions we can't answer notify the team.
  */
 export async function* runAssistant(opts: {
   history: { role: "user" | "assistant"; content: string }[];
@@ -54,26 +60,32 @@ export async function* runAssistant(opts: {
     ...opts.history.slice(-2).map((m) => m.content),
     opts.userText,
   ].join(" ");
+  let all: Awaited<ReturnType<typeof publishedPlaces>> = [];
   let places: Awaited<ReturnType<typeof publishedPlaces>>;
   let estimate: Awaited<ReturnType<typeof estimateFor>> | null = null;
   try {
-    const all = await publishedPlaces();
+    all = await publishedPlaces();
     places = rankPlaces(opts.userText, all, 5);
     if (!places.length) places = rankPlaces(recent, all, 3);
-    if (places.length && wantsPrice(opts.userText)) {
-      const adults = Number(
-        opts.userText.match(
-          /(\d{1,2})\s*(?:people|persons|adults|чел|взросл|адам)/i,
-        )?.[1] || 2,
-      );
-      estimate = await estimateFor(
-        places.slice(0, 3).map((p) => p.id),
-        lang,
-        Math.min(40, Math.max(1, adults)),
-      ).catch(() => null);
-    }
   } catch {
     places = [];
+  }
+  const intent = detectIntent(opts.userText, rankPlaces(opts.userText, all, 1).length > 0);
+  const say = function* (text: string, tools: string[]): Generator<AssistantEvent> {
+    yield { type: "text", delta: text };
+    yield { type: "done", text, tools, usage: { input: 0, output: 0 } };
+  };
+  if (intent === "greeting" || intent === "thanks" || intent === "bye") {
+    yield* say(SMALLTALK[intent][lang], ["smalltalk"]);
+    return;
+  }
+  if (places.length && wantsPrice(opts.userText)) {
+    const adults = Number(opts.userText.match(/(\d{1,2})\s*(?:people|persons|adults|чел|взросл|адам)/i)?.[1] || 2);
+    estimate = await estimateFor(
+      places.slice(0, 3).map((p) => p.id),
+      lang,
+      Math.min(40, Math.max(1, adults)),
+    ).catch(() => null);
   }
   const used = ["search", ...(estimate ? ["estimate"] : [])];
   // Owner/admin-taught answers: matched by keywords/question, plus facts attached to matched places.
@@ -83,59 +95,68 @@ export async function* runAssistant(opts: {
     (k) => !taught.some((t) => t.id === k.id),
   );
   if (taught.length) used.push("taught");
+  const aiOn = opts.settings.mode === "ai" && aiConfigured();
   const noInfo = (): AssistantEvent[] => {
     void recordUnanswered(opts.userText, lang, opts.conversationId);
     return [
       { type: "text", delta: NO_INFO[lang] },
-      { type: "done", text: NO_INFO[lang], tools: [...used, opts.settings.mode === "ai" && aiConfigured() ? "ai" : "current-site-bot", "no-info"], usage: { input: 0, output: 0 } },
+      { type: "done", text: NO_INFO[lang], tools: [...used, aiOn ? "ai" : "current-site-bot", "no-info"], usage: { input: 0, output: 0 } },
     ];
   };
 
   const knowledge = await freshKnowledge(opts.userText);
   const currentAnswer = knowledgeAnswer(knowledge, lang);
-  if (opts.settings.mode === "ai" && aiConfigured()) {
+  if (aiOn) {
     const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
-    const data = {
-      places: places.map((p) => placeFact(p, lang)),
+    const context = {
+      placeIndex: all.slice(0, 60).map((p) => ({ id: p.id, name: nameIn(p, lang), category: p.category, entrance: entrancePrice(p) })),
+      matchedPlaces: places.map((p) => placeFact(p, lang)),
       tourEstimate: estimate,
-      faq: FAQ.map((f) => f.answer[lang]),
+      howTheSiteWorks: FAQ.filter((f) => ["book", "payment", "price", "guide", "contact"].includes(f.id)).map((f) => f.answer[lang]),
       ownerAnswers: [...taught, ...placeNotes].map((k) => ({ question: k.question, answer: answerIn(k, lang), placeId: k.placeId })),
       currentSiteFacts: knowledge,
     };
-    const messages: ChatMessage[] = [
-      {
-        role: "system",
-        content: `${opts.settings.systemPrompt}\n${GROUNDING_RULES}\nToday in Almaty: ${today}. Reply in: ${lang === "ru" ? "Russian" : lang === "kk" ? "Kazakh" : "English"}.\nDATA (JSON, from our database; the only facts you may use):\n${JSON.stringify(data)}`,
-      },
-      ...opts.history.slice(-8).map((m): ChatMessage => ({
-        role: m.role,
-        content: m.content.slice(0, 1500),
-      })),
-      { role: "user", content: opts.userText },
-    ];
-    try {
-      const r = await groqChat(messages, {
-        maxTokens: 600,
-        temperature: 0.3,
-        timeoutMs: 15000,
-      });
-      if (r.text.includes(NO_INFO_TOKEN)) {
-        for (const e of noInfo()) yield e;
+    const language = lang === "ru" ? "Russian" : lang === "kk" ? "Kazakh" : "English";
+    const system = `${opts.settings.systemPrompt}\n${GROUNDING_RULES}\nToday in Almaty: ${today}. Reply in: ${language}.\nCONTEXT (JSON from our database):\n${JSON.stringify(context)}`;
+    const history = opts.history.slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }));
+    const finish = function* (text: string, tools: string[], usage: { input: number; output: number }): Generator<AssistantEvent> {
+      if (text.includes(NO_INFO_TOKEN)) {
+        yield* noInfo();
         return;
       }
-      yield { type: "text", delta: r.text };
-      yield {
-        type: "done",
-        text: r.text,
-        tools: [...used, "ai", r.provider],
-        usage: r.usage,
-      };
+      yield { type: "text", delta: text };
+      yield { type: "done", text, tools, usage };
+    };
+    if (geminiConfigured()) {
+      try {
+        const r = await geminiChat({ system, history, user: opts.userText, tools: assistantTools(lang, all), temperature: 0.3, maxOutputTokens: 600 });
+        yield* finish(r.text, [...used, "ai", "gemini", ...r.tools], r.usage);
+        return;
+      } catch (error) {
+        if (!(error instanceof AiUnavailable)) throw error;
+        console.error("[assistant gemini]", error.message);
+      }
+    }
+    // Second free provider (Groq, OpenAI-compatible): same grounding, data injected instead of tools.
+    try {
+      const data = { ...context, places: places.length ? places.map((p) => placeFact(p, lang)) : all.slice(0, 8).map((p) => placeFact(p, lang)) };
+      const messages: ChatMessage[] = [
+        { role: "system", content: `${opts.settings.systemPrompt}\n${GROUNDING_RULES.replace(/Call search_places[^.]*\./, "Use the DATA below.")}\nToday in Almaty: ${today}. Reply in: ${language}.\nDATA (JSON, from our database; the only facts you may use):\n${JSON.stringify(data)}` },
+        ...history.map((m): ChatMessage => ({ role: m.role, content: m.content })),
+        { role: "user", content: opts.userText },
+      ];
+      const r = await groqChat(messages, { maxTokens: 600, temperature: 0.3, timeoutMs: 15000, only: ["groq"] });
+      yield* finish(r.text, [...used, "ai", r.provider], r.usage);
       return;
     } catch (error) {
       if (!(error instanceof AiUnavailable)) throw error;
-      console.error("[assistant ai]", error.message);
+      if (!/not configured/.test(error.message)) console.error("[assistant groq]", error.message);
       // fall through to the built-in answer
     }
+  }
+  if (intent === "offtopic" && !taught.length && !currentAnswer && !estimate) {
+    yield* say(SMALLTALK.offtopic[lang], ["current-site-bot", "offtopic"]);
+    return;
   }
   const taughtText = [...taught, ...placeNotes].map((k) => answerIn(k, lang)).filter(Boolean).join("\n\n");
   const rest = fallbackAnswer(

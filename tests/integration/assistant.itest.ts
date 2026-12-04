@@ -8,23 +8,47 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
 type Body = { model: string; messages: { role: string; content: string }[] };
+type GeminiBody = {
+  contents: { role: string; parts: { text?: string; functionCall?: unknown; functionResponse?: { name: string; response: { result: unknown } } }[] }[];
+  systemInstruction?: { parts: { text: string }[] };
+  tools?: { functionDeclarations: { name: string }[] }[];
+  generationConfig?: { temperature?: number; maxOutputTokens?: number };
+};
 const requests: Body[] = [];
+const geminiRequests: { model: string; url: string; body: GeminiBody }[] = [];
 let status = 200;
-/** Fake Gemini: the first configured model is "retired" (404); the fallback model answers. */
+/** Fake Gemini (native API used by the Google Gen AI SDK). A "retired" model answers 404. */
 let geminiReject = false;
-const geminiStatus = (model: string) => (geminiReject ? 400 : model === "gemini-retired" ? 404 : 200);
+let geminiLimit = false;
+/** When set, Gemini first asks to call this tool, then answers with `reply`. */
+let geminiToolCall: { name: string; args: Record<string, unknown> } | null = null;
 
-async function readBody(req: IncomingMessage) {
+async function readJson(req: IncomingMessage) {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
-  return JSON.parse(Buffer.concat(chunks).toString()) as Body;
+  return JSON.parse(Buffer.concat(chunks).toString() || "{}");
 }
 const server = createServer(async (req, res) => {
-  const b = await readBody(req);
+  const body = await readJson(req);
+  const gm = /\/models\/([^/:]+):generateContent/.exec(req.url || "");
+  if (gm) {
+    const model = gm[1];
+    geminiRequests.push({ model, url: req.url || "", body });
+    const send = (code: number, payload: unknown) => {
+      res.writeHead(code, { "content-type": "application/json" });
+      res.end(JSON.stringify(payload));
+    };
+    if (geminiReject) return send(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key. AIzaSyFAKE123", status: "INVALID_ARGUMENT" } });
+    if (geminiLimit) return send(429, { error: { code: 429, message: "Resource has been exhausted", status: "RESOURCE_EXHAUSTED" } });
+    if (model === "gemini-retired") return send(404, { error: { code: 404, message: "models/gemini-retired is not found", status: "NOT_FOUND" } });
+    const answered = (body as GeminiBody).contents.some((c) => c.parts.some((p) => p.functionResponse));
+    if (geminiToolCall && !answered)
+      return send(200, { candidates: [{ content: { role: "model", parts: [{ functionCall: geminiToolCall }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 5 } });
+    return send(200, { candidates: [{ content: { role: "model", parts: [{ text: reply }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 12 } });
+  }
+  const b = body as Body;
   requests.push(b);
-  const code = b.model.startsWith("gemini") ? geminiStatus(b.model) : status;
-  res.writeHead(code, { "content-type": "application/json" });
-  if (code === 400) return res.end(JSON.stringify([{ error: { message: "API key not valid. Please pass a valid API key. AIzaSyFAKE123" } }]));
+  res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify({ choices: [{ message: { content: reply } }], usage: { prompt_tokens: 50, completion_tokens: 9 } }));
 });
 
@@ -112,25 +136,88 @@ test("admin teaches an answer: question closes and the bot uses it in every lang
   await assert.rejects(saveKnowledge({ question: "Empty?", answerEn: "" }, "it-admin"), /at least one language/);
 });
 
-test("Google Gemini key: answers alone, and takes over when Groq hits its free limit", async () => {
-  const base = process.env.GROQ_BASE_URL;
-  process.env.GEMINI_BASE_URL = base;
+test("greetings get a greeting back without any AI call, in the user's language", async () => {
+  process.env.GEMINI_API_KEY = "test-google-key";
+  process.env.GEMINI_BASE_URL = process.env.GROQ_BASE_URL;
+  const before = geminiRequests.length;
+  const ru = done(await collect("привет", "en"));
+  assert.match(ru.text, /^Привет! 👋 Я помощник сайта/);
+  assert.deepEqual(ru.tools, ["smalltalk"]);
+  const en = done(await collect("Hello!", "ru"));
+  assert.match(en.text, /^Hi! 👋/);
+  assert.equal(done(await collect("спасибо", "ru")).tools[0], "smalltalk");
+  assert.equal(geminiRequests.length, before, "no AI quota used for small talk");
+  delete process.env.GEMINI_API_KEY;
+});
+
+test("Gemini (official SDK): system instruction, history, low temperature, token limit, and tool calls into our database", async () => {
+  process.env.GEMINI_API_KEY = "test-google-key";
+  process.env.GEMINI_BASE_URL = process.env.GROQ_BASE_URL;
   process.env.GEMINI_MODEL = "gemini-retired";
-  delete process.env.GROQ_API_KEY;
-  process.env.GOOGLE_API_KEY = "test-google-key";
-  status = 200;
+  reply = "Тур на Кок-Тобе для 2 человек — примерно от … ₸. Цена ориентировочная.";
+  geminiToolCall = { name: "estimate_tour", args: { placeIds: ["kok-tobe"], adults: 2 } };
+  const { runAssistant } = await import("../../lib/assistant/run");
+  const { assistantSettingsSchema } = await import("../../lib/assistant/settings");
+  const events = [];
+  for await (const e of runAssistant({
+    history: [
+      { role: "user", content: "Хочу на Кок-Тобе" },
+      { role: "assistant", content: "Отличный выбор!" },
+    ],
+    userText: "сколько стоит тур на 3 места?",
+    lang: "ru",
+    settings: assistantSettingsSchema.parse({ mode: "ai" }),
+  }))
+    events.push(e);
+  const d = done(events);
+  geminiToolCall = null;
+  assert.ok(d.tools.includes("gemini") && d.tools.includes("estimate_tour"), d.tools.join());
+  const calls = geminiRequests.slice(-3);
+  assert.equal(calls[0].model, "gemini-retired");
+  assert.equal(calls[1].model, "gemini-2.5-flash", "retired model → next model");
+  const first = calls[1].body;
+  assert.match(first.systemInstruction!.parts[0].text, /travel assistant of the "Almaty, with love" website/);
+  assert.match(first.systemInstruction!.parts[0].text, /Reply in: Russian/);
+  assert.match(first.systemInstruction!.parts[0].text, /"id":"kok-tobe"/, "place index from our DB");
+  assert.equal(first.generationConfig!.temperature, 0.3);
+  assert.equal(first.generationConfig!.maxOutputTokens, 600);
+  assert.deepEqual(first.contents.map((c) => c.role), ["user", "model", "user"], "conversation history is passed");
+  assert.ok(first.tools![0].functionDeclarations.some((f) => f.name === "search_places"));
+  const second = calls[2].body;
+  const fr = second.contents.at(-1)!.parts[0].functionResponse!;
+  assert.equal(fr.name, "estimate_tour");
+  assert.match(JSON.stringify(fr.response.result), /approximateTotal/, "the tool answered from our pricing engine");
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_MODEL;
   reply = "Kok Tobe is lovely at sunset. Approximate price only.";
-  let d = done(await collect("How much is Kok Tobe for 2 people?"));
-  assert.ok(d.tools.includes("gemini") && d.tools.includes("ai"), d.tools.join());
-  assert.equal(requests.at(-1)!.model, "gemini-flash-latest", "a retired model falls through to the next one");
+});
+
+test("Gemini rate limit → Groq answers; both down → built-in answer, never an error", async () => {
+  process.env.GEMINI_API_KEY = "test-google-key";
+  process.env.GEMINI_BASE_URL = process.env.GROQ_BASE_URL;
   process.env.GROQ_API_KEY = "test-key";
+  geminiLimit = true;
+  status = 200;
+  let d = done(await collect("How much is Kok Tobe for 2 people?"));
+  assert.ok(d.tools.includes("groq"), d.tools.join());
   status = 429;
   d = done(await collect("How much is Kok Tobe for 2 people?"));
-  assert.ok(d.tools.includes("gemini"), "Groq limit → Gemini answers");
-  delete process.env.GOOGLE_API_KEY;
-  delete process.env.GROQ_API_KEY;
-  delete process.env.GEMINI_MODEL;
+  assert.ok(d.tools.includes("current-site-bot"), d.tools.join());
+  assert.match(d.text, /Kok/);
+  geminiLimit = false;
   status = 200;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
+});
+
+test("off-topic question without AI: polite redirect, and the team is NOT notified", async () => {
+  const sql = await sqlOf();
+  const before = Number((await sql`SELECT count(*)::int AS n FROM assistant_unanswered`)[0].n);
+  const d = done(await collect("напиши код на python для сортировки", "ru", "bot"));
+  assert.match(d.text, /помогаю только с поездками/);
+  assert.ok(d.tools.includes("offtopic"));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(Number((await sql`SELECT count(*)::int AS n FROM assistant_unanswered`)[0].n), before);
 });
 
 test("admin AI test shows the provider's own reason and never echoes a key", async () => {
@@ -140,10 +227,10 @@ test("admin AI test shows the provider's own reason and never echoes a key", asy
   geminiReject = true;
   const [r] = await aiDiagnose();
   assert.equal(r.ok, false);
-  assert.match(r.message, /Google Gemini says: API key not valid/);
+  assert.match(r.message, /API key not valid/);
   assert.doesNotMatch(r.message, /AIzaSyFAKE/);
   geminiReject = false;
   const [ok] = await aiDiagnose();
-  assert.equal(ok.ok, true);
+  assert.equal(ok.ok, true, ok.message);
   delete process.env.GEMINI_API_KEY;
 });
