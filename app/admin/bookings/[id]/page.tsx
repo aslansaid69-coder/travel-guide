@@ -19,7 +19,8 @@ import {
   PageHeader,
 } from "@/components/admin/ui";
 import { ConfirmButton } from "@/components/admin/confirm";
-import { changeBookingStatus, markTransferPaid, refund } from "../actions";
+import { changeBookingStatus, markRefunded, markTransferPaid, refund } from "../actions";
+import { TRANSFER_METHODS } from "@/lib/tours/payments";
 import type { SearchParams } from "@/lib/admin/list";
 
 export const metadata = { title: "Booking" };
@@ -46,6 +47,7 @@ export default async function BookingDetail({
     (s) => s === "confirmed" || s === "completed" || s === "cancelled",
   );
   const refundable = b.paid_minor - b.refunded_minor;
+  const paidByHand = payments.some((p) => p.provider === "manual" && ["paid", "partially_refunded"].includes(String(p.status)));
   return (
     <>
       <PageHeader
@@ -219,7 +221,38 @@ export default async function BookingDetail({
               )}
             </section>
           )}
-          {can(user.role, "payments.refund") && refundable > 0 && (
+          {user.role === "owner" && refundable > 0 && paidByHand && (
+            <section className="admin-card">
+              <h2>Record a refund you already sent</h2>
+              <p className="admin-muted">
+                This booking was paid by transfer or cash, so refund it the same way (Kaspi, bank or cash), then record it here.
+                Nothing is sent from this form. A full refund marks the booking Refunded.
+              </p>
+              <form action={markRefunded} className="admin-form">
+                <input type="hidden" name="id" value={b.id} />
+                <label>
+                  Method
+                  <select name="method" defaultValue="kaspi">
+                    {TRANSFER_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Reference <small>(optional)</small>
+                  <input name="reference" maxLength={120} />
+                </label>
+                <label>
+                  Amount ({b.currency}) <small>max {refundable / 100}</small>
+                  <input name="amount" type="number" min={1} step="any" max={refundable / 100} defaultValue={refundable / 100} required />
+                </label>
+                <ConfirmButton message="Record this refund? Only do this after the money was actually sent back.">Record refund</ConfirmButton>
+              </form>
+            </section>
+          )}
+          {can(user.role, "payments.refund") && refundable > 0 && !paidByHand && (
             <section className="admin-card">
               <h2>Refund</h2>
               <form action={refund} className="admin-form">

@@ -16,16 +16,16 @@ async function booking(id: string, expiresSql: string) {
   );
 }
 
-test("expired unpaid holds are cancelled, but not while a checkout is still open", async () => {
+test("expired unpaid holds become expired, but not while a checkout is still open", async () => {
   await booking("tb_itexpired0001", "now() - interval '1 minute'");
   await booking("tb_itopenpay00001", "now() - interval '1 minute'");
   await booking("tb_itfresh000001", "now() + interval '20 minutes'");
   await sql`INSERT INTO tour_payments(id,booking_id,provider,provider_session_id,amount_minor,currency) VALUES('it-open-pay','tb_itopenpay00001','stripe','cs_it_open',60,'KZT')`;
   await expirePendingBookings();
-  assert.equal((await getBooking("tb_itexpired0001"))!.status, "cancelled");
+  assert.equal((await getBooking("tb_itexpired0001"))!.status, "expired");
   assert.equal((await getBooking("tb_itopenpay00001"))!.status, "pending", "checkout still open");
   assert.equal((await getBooking("tb_itfresh000001"))!.status, "pending");
-  const ev = await sql`SELECT note FROM tour_booking_events WHERE booking_id='tb_itexpired0001' AND to_status='cancelled'`;
+  const ev = await sql`SELECT note FROM tour_booking_events WHERE booking_id='tb_itexpired0001' AND to_status='expired'`;
   assert.match(String(ev[0].note), /expired/);
 });
 
@@ -35,7 +35,7 @@ test("a payment that lands after cancellation is recorded and flagged, never los
   const r = await applyPaymentEvent("stripe", { kind: "paid", eventId: "it-late-ev", bookingId: "tb_itexpired0001", sessionId: "cs_it_late", paymentId: "pi_late", amountMinor: 60, currency: "KZT", livemode: false });
   assert.equal(r, "paid-after-cancel");
   const b = (await getBooking("tb_itexpired0001"))!;
-  assert.equal(b.status, "cancelled");
+  assert.equal(b.status, "expired");
   assert.equal(b.paid_minor, 60, "the money is on record for a refund");
   const notes = await sql`SELECT note FROM tour_booking_events WHERE booking_id='tb_itexpired0001' ORDER BY id DESC LIMIT 1`;
   assert.match(String(notes[0].note), /after cancellation/);

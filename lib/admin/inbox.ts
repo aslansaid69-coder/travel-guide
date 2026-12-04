@@ -22,10 +22,10 @@ export async function ownerInbox(
       SELECT b.id,'tour',b.contact->>'name',b.email,b.status,b.start_date::text,
         CASE WHEN b.paid_minor>b.refunded_minor THEN 'payment recorded' ELSE 'payment to arrange' END,b.paid_minor-b.refunded_minor,b.currency,
         COALESCE(m.created_at,b.created_at),m.body,
-        (COALESCE(m.author_kind,'client')='client' AND b.status NOT IN ('completed','cancelled','refunded'))
+        (COALESCE(m.author_kind,'client')='client' AND b.status NOT IN ('completed','cancelled','refunded','expired'))
       FROM tour_bookings b LEFT JOIN LATERAL (SELECT author_kind,body,created_at FROM tour_booking_messages WHERE booking_id=b.id ORDER BY id DESC LIMIT 1) m ON true
     ) SELECT *,count(*) OVER()::int AS total FROM inbox
       WHERE (${q}='' OR name ILIKE ${like} OR email ILIKE ${like} OR id ILIKE ${like})
-      AND (${filter}='all' OR (${filter}='reply' AND needs_reply) OR (${filter}='active' AND status NOT IN ('completed','cancelled','refunded')))
+      AND (${filter}='all' OR (${filter}='reply' AND needs_reply) OR (${filter}='active' AND status NOT IN ('completed','cancelled','refunded','expired')))
       ORDER BY needs_reply DESC,updated_at DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`;
 }

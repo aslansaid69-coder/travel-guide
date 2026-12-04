@@ -47,10 +47,11 @@ export default async function PaymentsPage({
   const sort = sortKey(p, PAYMENT_SORTS);
   const order = sort === "old" ? sql`t.created_at` : sort === "amount" ? sql`t.amount_minor DESC` : sql`t.created_at DESC`;
   const where = sql`(${p.q} = '' OR t.id ILIKE ${like} OR t.booking_id ILIKE ${like} OR t.provider_payment_id ILIKE ${like} OR b.email ILIKE ${like}) AND (${status} = '' OR t.status = ${status})`;
-  const [rows, count, totals] = await Promise.all([
+  const [rows, count, totals, events] = await Promise.all([
     sql`SELECT t.*,b.email FROM tour_payments t JOIN tour_bookings b ON b.id=t.booking_id WHERE ${where} ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET ${offset(p)}`,
     sql`SELECT count(*)::int AS n FROM tour_payments t JOIN tour_bookings b ON b.id=t.booking_id WHERE ${where}`,
     sql`SELECT currency, sum(amount_minor - refunded_minor) FILTER (WHERE status IN ('paid','partially_refunded'))::bigint AS net, count(*) FILTER (WHERE status='paid')::int AS paid FROM tour_payments WHERE created_at > now() - interval '30 days' GROUP BY currency`,
+    sql`SELECT provider,event_id,type,booking_id,outcome,amount_minor,currency,received_at FROM payment_events ORDER BY received_at DESC LIMIT 30`,
   ]);
   const provider = paymentProvider();
   return (
@@ -181,6 +182,50 @@ export default async function PaymentsPage({
         params={p}
         total={Number(count[0]?.n || 0)}
       />
+      <section className="admin-card" id="webhooks">
+        <h2>Webhook log (last 30)</h2>
+        <p className="admin-muted">
+          Every verified message from Stripe or PayPal, processed once. A repeated message is recognised by its event id and ignored.
+          “mismatch” or “paid-after-cancel” needs your attention on the booking page.
+        </p>
+        {events.length ? (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Received</th>
+                  <th>Provider</th>
+                  <th>Event</th>
+                  <th>Booking</th>
+                  <th>Amount</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {events.map((e) => (
+                  <tr key={`${String(e.provider)}:${String(e.event_id)}`}>
+                    <td>{formatDate(e.received_at as string)}</td>
+                    <td>{String(e.provider)}</td>
+                    <td>
+                      {String(e.type)}
+                      <small>{String(e.event_id).slice(0, 40)}</small>
+                    </td>
+                    <td>{e.booking_id ? <Link href={`/admin/bookings/${String(e.booking_id)}`}>{String(e.booking_id)}</Link> : "—"}</td>
+                    <td>{e.amount_minor != null ? formatMoney(Number(e.amount_minor), String(e.currency || "KZT")) : "—"}</td>
+                    <td>
+                      <Badge tone={["paid", "refunded", "already-paid"].includes(String(e.outcome)) ? "ok" : ["mismatch", "paid-after-cancel", "unknown-session"].includes(String(e.outcome)) ? "bad" : "warn"}>
+                        {String(e.outcome ?? "—")}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <Empty>No webhook messages yet.</Empty>
+        )}
+      </section>
     </>
   );
 }

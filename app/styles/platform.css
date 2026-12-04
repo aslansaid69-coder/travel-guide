@@ -554,3 +554,4 @@
 .tour-steps li>button:not(#_){border:0!important;background:none!important;color:var(--text)!important;min-height:36px;justify-content:flex-start;box-shadow:none!important}
 .tour-steps li>button:not(#_):hover{background:var(--surface-alt)!important}
 .tour-chips button:not(#_){min-height:36px;padding:4px 12px;border-radius:999px}
+@media print{.site-header,.hub-header,header,footer,.hub-footer,.platform-assistant,.hub-consent,.receipt-actions,nextjs-portal{display:none!important}.receipt-page{padding:0}.receipt-page .tour-card{border:0;padding:0}}

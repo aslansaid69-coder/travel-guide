@@ -46,6 +46,11 @@ export default async function PaymentSuccess({ params }: { params: Promise<{ id:
             <Link className="button button-accent" href={`/bookings/${b.id}`}>
               <T ru="Открыть бронирование" kk="Брондауды ашу">Open booking</T>
             </Link>
+            {!waiting && (
+              <Link className="button" href={`/bookings/${b.id}/receipt`}>
+                <T ru="Квитанция" kk="Түбіртек">Receipt</T>
+              </Link>
+            )}
             <Link className="button" href="/account">
               <T ru="Мои поездки" kk="Менің сапарларым">My trips</T>
             </Link>

@@ -188,6 +188,11 @@ export default async function BookingPage({
                   )}
                 </tbody>
               </table>
+              {b.paid_minor > 0 && (
+                <p>
+                  <Link href={`/bookings/${b.id}/receipt`}>Receipt / Квитанция →</Link>
+                </p>
+              )}
               {e.unpricedPlaces.length > 0 && (
                 <p className="platform-warning">
                   Entrance not included (price not published):{" "}
