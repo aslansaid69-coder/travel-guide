@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  images: {
+    // Staff photo uploads (Vercel Blob). Everything else is bundled under /images.
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+  },
   // One photo per request (≤ 4 MB) plus multipart overhead; Vercel functions accept up to 4.5 MB.
   experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   outputFileTracingIncludes: {

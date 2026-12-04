@@ -17,6 +17,7 @@ import {
   Search,
   RefreshCw,
   Video,
+  CalendarDays,
 } from "lucide-react";
 import type { Permission, Role } from "@/lib/auth/roles";
 import { can } from "@/lib/auth/roles";
@@ -62,6 +63,12 @@ const links: {
     label: "Payments",
     icon: CreditCard,
     permission: "payments.view",
+  },
+  {
+    href: "/admin/events",
+    label: "Events",
+    icon: CalendarDays,
+    permission: "events.manage",
   },
   {
     href: "/admin/reviews",

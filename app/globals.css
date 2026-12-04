@@ -3452,3 +3452,4 @@ textarea:focus-visible {
 @keyframes skeleton{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.event-price{font-weight:600;margin:4px 0}

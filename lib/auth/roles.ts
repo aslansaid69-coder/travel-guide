@@ -33,6 +33,7 @@ export const PERMISSIONS = {
   "payments.view": STAFF,
   "payments.refund": OWNER,
   "reviews.moderate": STAFF,
+  "events.manage": STAFF,
   "pricing.manage": OWNER,
   "assistant.manage": OWNER,
   "assistant.conversations": STAFF,

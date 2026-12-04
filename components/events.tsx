@@ -154,6 +154,7 @@ export function Events({ initialEvents }: { initialEvents: TravelEvent[] }) {
                     <MapPin size={13} />
                     {e.place}
                   </p>
+                  {e.priceText && <p className="event-price">{e.priceText}</p>}
                   <p className="card-description">
                     {lang === "ru" && e.descriptionRu
                       ? e.descriptionRu
