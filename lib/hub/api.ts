@@ -199,6 +199,12 @@ export async function handle(request: Request, path: string[]) {
         settings: conf,
         slots,
         staffRows,
+        configured: {
+          email: !!(
+            process.env.RESEND_API_KEY &&
+            (process.env.CONTACT_FROM || process.env.ALERT_FROM)
+          ),
+        },
       };
       if (staff.role !== "owner") return json(base);
       return json({

@@ -59,7 +59,18 @@ export function HubAdmin({
     try {
       const result = await api("admin", body);
       await load();
-      setMessage("Saved.");
+      const command = body as Record<string, unknown>;
+      if (command.action === "message") {
+        setMessage(
+          command.visibility === "internal"
+            ? "Internal note saved."
+            : data?.configured?.email === false
+              ? "Reply posted in the traveller’s private thread. Email delivery is not configured yet."
+              : "Reply posted in the traveller’s private thread. An email notification with the secure reply link was queued.",
+        );
+      } else {
+        setMessage("Saved.");
+      }
       return result;
     } catch (e) {
       setMessage((e as Error).message);
@@ -903,6 +914,18 @@ function RequestDetail({
               ))}
             </select>
           </label>
+          <p className="hub-caption">
+            Client-visible replies appear in the traveller’s private trip
+            thread. We email them a secure link to continue the conversation;
+            they do not need an account.
+          </p>
+          {visibility === "client" && data.configured?.email === false && (
+            <p className="platform-warning" role="status">
+              Email delivery is not configured. Your reply will appear in the
+              private thread, but the traveller will not receive an email link
+              until Resend is configured.
+            </p>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -930,11 +953,11 @@ function RequestDetail({
               value={visibility}
               onChange={(e) => setVisibility(e.target.value)}
             >
-              <option value="client">Send to client thread + email</option>
+              <option value="client">Traveller: private thread + email link</option>
               <option value="internal">Internal note only</option>
             </select>
             <button className="button button-accent" disabled={busy}>
-              Save message
+              {visibility === "internal" ? "Save internal note" : "Send to traveller"}
             </button>
           </form>
         </section>
